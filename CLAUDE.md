@@ -158,8 +158,11 @@ lib/
 
 supabase/
 ├── functions/classify/index.ts        # Anthropic 프록시 + rate limit
-└── functions/delete_account/index.ts  # auth.users 삭제
+├── functions/delete_account/index.ts  # auth.users 삭제
+├── openclaw_timer*.sql                # 외부 비서(모네) 타이머 통로 — 적용/DRYRUN/ROLLBACK
+└── tests/openclaw_timer_local.mjs     # 위 SQL 로컬 검증 (PGlite)
 supabase_schema.sql           # 정본 스키마 (CREATE + RLS + INDEX)
+docs/OPENCLAW_WRITE_PATH.md   # 외부 비서 읽기/쓰기 경로 (openclaw 스키마) 설명서
 ```
 
 ## "지금 뭐부터 하지" 가이드
