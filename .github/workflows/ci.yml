@@ -47,4 +47,4 @@ jobs:
       - name: Run offline-safe tests
         # 네트워크/API키/DB 없이 도는 유닛 테스트만. Supabase/PostHog/Anthropic를
         # 실제로 때리는 통합 테스트는 추후 secrets 붙인 별도 워크플로우로 분리.
-        run: flutter test test/regression_test.dart test/widget_test.dart
+        run: flutter test test/regression_test.dart test/widget_test.dart test/weekly_template_test.dart test/todo_import_menu_test.dart
