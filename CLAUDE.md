@@ -140,6 +140,7 @@ lib/
 │   ├── auth_screen.dart      # 로그인/가입 (세그먼티드 탭 UI)
 │   ├── home_screen.dart      # 메모 탭 + 모드 토글 + 회상 카드
 │   ├── todo_screen.dart      # 투두 탭 + 주간 캘린더 + 타이머
+│   ├── todo_import_menu.dart # 가져오기 메뉴(밀린 할 일 / 지난주 같은 요일) + 빈 날 버튼
 │   ├── planner_screen.dart   # 9:16 색깔 시간표, share_plus 공유
 │   ├── settings_screen.dart  # 알림 시간/계정 삭제/로그아웃/사용법
 │   ├── onboarding_screen.dart # 2페이지 컨셉 소개
@@ -153,6 +154,7 @@ lib/
 ├── utils/
 │   ├── coach_mark.dart       # showcaseview 헬퍼 (Builder 감싸기 주의)
 │   ├── tour.dart             # 설정→사용법에서 코치마크 재트리거용 글로벌
+│   ├── weekly_template.dart  # 지난주 같은 요일 복사 로직 (순수 함수 — 테스트 있음)
 │   └── planner_colors.dart
 └── models/                   # Note/Todo/TimeRecord/NoteGroup
 

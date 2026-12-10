@@ -124,4 +124,19 @@ class AnalyticsService {
         'success': success,
         if (notesCount != null) 'notes_count': notesCount,
       });
+
+  /// '지난주 같은 요일 불러오기'로 할 일이 실제로 들어갔을 때.
+  /// [entry]는 어디서 눌렀는지 — 'menu'(날짜 줄 메뉴) / 'empty_state'(빈 날 버튼).
+  /// 빈 날 버튼이 안 쓰이면 반복 일과 가설 자체를 다시 봐야 해서 나눠 둔다.
+  static Future<void> templateApplied({
+    required int count,
+    required int skipped,
+    required String entry,
+  }) =>
+      _send('template_applied', props: {
+        'template': 'last_week',
+        'count': count,
+        'skipped': skipped,
+        'entry': entry,
+      });
 }
