@@ -478,7 +478,6 @@ class _WarmTile extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
-  final Widget? trailing;
   final VoidCallback? onTap;
   final Color? titleColor;
   final bool showChevron;
@@ -487,7 +486,6 @@ class _WarmTile extends StatelessWidget {
     required this.icon,
     required this.title,
     this.subtitle,
-    this.trailing,
     this.onTap,
     this.titleColor,
     this.showChevron = true,
@@ -532,9 +530,7 @@ class _WarmTile extends StatelessWidget {
                     ],
                   ]),
             ),
-            if (trailing != null)
-              trailing!
-            else if (onTap != null && showChevron)
+            if (onTap != null && showChevron)
               Icon(Icons.chevron_right,
                   size: 18,
                   color: Theme.of(context)
