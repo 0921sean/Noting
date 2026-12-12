@@ -1,0 +1,10 @@
+export_logical=375x667
+export_pixels=1125x2001
+aspect=0.56222  (9:16=0.56250)
+--- 1080x1920으로 환산한 y좌표(px) ---
+date_header=150..227   (안전영역 시작 250)
+panels=262..1612   (안전영역 250..1580)
+bottom_overlap_px=32
+last_hour_row_px=1539..1612
+last_hour_row_hidden=44%
+wordmark_or_app_name_in_image=없음
