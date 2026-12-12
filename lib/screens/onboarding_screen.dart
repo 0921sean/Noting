@@ -43,7 +43,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     OnboardingVariant.workday: _OnboardingPage(
       emoji: null,
       title: '회사에서 보낸 하루도\n한 장으로 남겨요',
-      description: '근무도, 퇴근 뒤 운동과 공부도\n할 일에 ▶만 누르면 시간표에 색으로 쌓여요.',
+      description: '근무도, 퇴근 뒤 운동과 영어도\n할 일에 ▶만 누르면 시간표에 색으로 쌓여요.',
       highlight: '회사 8h 50m · 내 시간 2h 50m',
     ),
     OnboardingVariant.oneTap: _OnboardingPage(
