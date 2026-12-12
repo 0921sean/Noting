@@ -13,7 +13,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.19.6" # FVM(.fvmrc)과 동일 핀
+          flutter-version: "3.44.2" # FVM(.fvmrc)과 동일 핀
           channel: stable
           cache: true
 
@@ -39,7 +39,8 @@ jobs:
 
       - name: Analyze
         # --no-fatal-infos: 에러·경고는 여전히 CI를 빨갛게 만들지만, showcaseview 등
-        # 서드파티 라이브러리의 deprecated_member_use 같은 info는 무시한다(현재 14건).
+        # 서드파티 라이브러리의 deprecated_member_use 같은 info는 무시한다(Flutter 3.44.2 기준 115건 —
+        # 대부분 withOpacity → withValues 권고. 3.19.6에서는 14건이었다).
         # 그래야 CI가 "내 변경이 만든 실제 회귀"만 잡는다. info까지 잡으려면 앱 코드를
         # 손대야 하는데 이 도입은 인프라만 건드리는 surgical 작업이라 범위 밖.
         run: flutter analyze --no-fatal-infos

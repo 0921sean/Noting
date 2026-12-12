@@ -3,7 +3,7 @@
 > **매 세션 프로토콜:** 시작 시 이 파일을 먼저 읽고, 끝에 갱신한다.
 > (CLAUDE.md = *고정 지침* / 이 파일 = *매 세션 바뀌는 진행상황·다음 할 일*)
 > `claude -p` 는 스테이트리스라, 이 파일이 세션 간 기억이다.
-> updated: 2026-12-12 (타겟 A 확정 뒤 근거 리서치·공유 루프·포지셔닝·PRODUCT_DIRECTION v2 — **PR #50 리뷰 대기** / Flutter 3.44.2 + targetSdk 36 — **PR #49 리뷰 대기, CI 초록, 빌드는 한 번도 안 돌림** / 시안 브랜치 `design/target-a-prototypes`는 머지 금지)
+> updated: 2026-12-13 (PR #49 빌드 검증 — **서명 AAB 빌드 성공, AAB에서 targetSdk 36 실측, 서명 지문 일치, 테스트 42개 통과. 리뷰 대기, 머지 안 함.** 실기기 확인은 아직 / PR #50은 2026-12-12 머지됨 / 시안 브랜치 `design/target-a-prototypes`는 머지 금지)
 
 ## 지금 방향 (2026-12-12 갱신)
 - **타겟 A 확정(2026-12-12): "하루를 남기는 직장인"** — 25~30세, 회사 + 퇴근 뒤 자기계발. 목적 문장: "모르는 직장인이 30일 뒤에도 매일 기록하고, 그중 일부가 매일 스토리에 하루 한 장을 공유하는 앱." 채점은 PostHog. 문서는 `docs/PRODUCT_DIRECTION.md` v2(PR #50), 접는 기준과 날짜는 그 문서 6.2절(K0 2026-12-27 … K5 2027-03-31).
@@ -12,10 +12,13 @@
 - 상세 OKR·오케 코멘트: 워크스페이스 `okr/noting.md` 참조.
 
 ## 진행 중 / 다음 할 일 (우선순위)
-- [ ] **PR #50 리뷰** (문서만, 앱 코드 변경 없음) — 리서치 4종 + PRODUCT_DIRECTION v2 + `docs/IMPOSSIBLE.md` + 이 파일. v2의 접는 기준 K3~K5 숫자·날짜는 담당자가 제안한 값이라 리드 확정 필요.
-- [ ] **PR #49 — 머지 전에 빌드부터** (Flutter 3.19.6 → 3.44.2, AGP 8.11.1 · Gradle 8.14.3 · Kotlin 2.2.20 · Java 17, targetSdk 36). CI(lint·test·label)는 초록이지만 **Gradle을 한 번도 돌리지 않았다** — 디스크 여유 3.7GB라 리드 지시로 빌드를 건너뜀. 순서는 PR 본문 "머지 전 확인": `fvm install 3.44.2` → AAB 빌드 → manifest의 targetSdk 36 / minSdk 24 → 서명 지문 → S24 설치·실행. 여유 10GB는 확보하고 시작할 것(지난 빌드가 한 번에 2.9GB를 썼고, 이번엔 Gradle·AGP·Kotlin을 새로 받는다).
+- [x] **PR #50** (문서만) — 2026-12-12 머지됨. v2의 접는 기준 K3~K5 숫자·날짜는 담당자가 제안한 값이다 — 리드가 확정했는지는 이 파일에 기록이 없다.
+- [ ] **PR #49 — 빌드는 확인됨. 남은 건 실기기 확인과 리드의 머지** (Flutter 3.19.6 → 3.44.2, AGP 8.11.1 · Gradle 8.14.3 · Kotlin 2.2.20 · Java 17, targetSdk 36). **2026-12-13에 서명 AAB를 빌드했다**(아래 세션 로그). AAB 안에서 읽은 값은 targetSdk 36 · minSdk 24 · versionCode 15, 서명 지문 일치, `jarsigner -verify` 통과, 테스트 42개 통과. 사본은 `~/Desktop/CSB/MyApps/Noting-releases/Noting-v5.3.0-sdk36.aab`. **머지는 리드가 리뷰한 뒤 직접 한다.**
+  - **아직 안 한 것**: S24 설치·실행(로그인 유지, 할 일 추가, ▶ 타이머와 배너, 플래너 열기·공유, 설정)과 targetSdk 36에서 달라지는 동작 네 가지(화면 끝까지 그리기, 뒤로 가기 미리보기, 큰 화면 세로 고정, 알림) — 목록은 PR 본문. 폰이 연결돼 있지 않았다. `./build_release.sh`의 APK 빌드와 파일 이름도 안 봤다(스크립트가 Drive에 올리는데 그 지시는 없었다).
+  - **빌드가 `android/gradle.properties`를 고친다** — Flutter 3.44.2가 빌드할 때 `android.builtInKotlin=false` · `android.newDsl=false` 두 줄을 스스로 넣는다. 안 넣어 두면 빌드할 때마다 작업 트리가 더러워져서 PR에 커밋으로 넣었다(`e093cdb`). CI는 Gradle을 돌리지 않아 이런 변화를 못 잡는다.
+  - **다음 Flutter 업그레이드 때 깨진다는 예고가 떴다** — 빌드 경고: 앱과 `flutter_timezone` · `share_plus`가 Kotlin Gradle Plugin을 직접 적용하는데, 이후 Flutter에서는 빌드 실패가 된다("Built-in Kotlin"으로 옮겨야 함). 지금은 경고일 뿐이고 빌드는 된다.
+  - **AAB가 23.7MB → 54.5MB로 커졌다.** 늘어난 30.8MB 가운데 27.5MB는 AGP 8이 번들에 넣는 네이티브 디버그 심볼이다(`BUNDLE-METADATA/…debugsymbols`). 기기에 설치되는 모듈(`base/`)은 23.6MB → 26.1MB. 디버그 심볼은 Play가 크래시 해석에만 쓰고 기기로 내려보내지 않는 것으로 알고 있다 — 실제 내려받기 크기는 Play Console에 올려 봐야 나온다.
   - **Play 요구는 35가 아니라 36이다**(2026-08-31부터, developer.android.com/google/play/requirements/target-sdk — 2026-12-12 확인).
-  - targetSdk 36에서 달라지는 동작(화면 끝까지 그리기, 뒤로 가기 미리보기, 정확한 알람 권한)은 실기기에서 봐야 한다. PR 본문에 목록.
 - [ ] **계측 메우기 — 테스터가 쓰기 전에** (제안, 이슈 아직 없음. 크기 S) — 채점표의 첫 지표 "7일 중 기록한 날 수"를 지금은 PostHog로 **잴 수 없다**: ▶ 정지·수동 입력에 이벤트가 없다. `planner_shared`는 공유 창을 닫아도 찍힌다(share_plus 결과를 버림). 가입 경로를 묻는 문항도 없다. 설계는 `docs/research/2026-12-12_share_loop.md` 3절 "전제 0"과 `docs/PRODUCT_DIRECTION.md` 6.1절. 접는 기준 K0(2026-12-27)이 이것이다.
   - 공유 계측은 `planner_screen.dart` 69~70행을 고쳐야 한다 → **⛔ 불변 규칙 대상 파일이라 소유자 승인 먼저.** `time_recorded`는 `todo_screen.dart`만 고치면 된다.
 - [ ] **"플래너 출력 불변"을 어디까지 풀지 결정** (소유자) — 스토리용 틀·이름표는 공유 버튼이 있는 `planner_screen.dart`를 열어야 한다. 기존 출력은 그대로 두고 형식을 하나 더 만드는 안. `share_loop.md` 4절에 결정할 것 3가지.
@@ -56,14 +59,20 @@
 ## 개발 환경 메모 (하마) — 2026-11-01 갱신
 - ⚠️ **릴리스 서명 키 필수.** `android/app/upload-keystore.jks` + `android/key.properties`가 없으면 릴리스 빌드가 *실패*한다(의도된 동작 — 예전엔 조용히 디버그 키로 서명됐다). gitignore라 레포엔 없음. 백업: `~/Desktop/CSB/MyApps/Noting-password/`. **백업할 때 '이동'하지 말고 '복사'할 것** — 실제로 옮겨서 빌드가 깨진 적 있음. 백업이 원본과 같은 디스크라 다른 매체에도 하나 더 두는 게 좋다.
 - **서명 지문**: `282d14b7c684f23deb8cfe025af4ad80ad1ac385e0c9e693b0a152e71a81de22`. 확인: `apksigner verify --print-certs <apk>` (`CN=Android Debug`가 나오면 잘못된 빌드).
-- **apksigner/keytool엔 JAVA_HOME 필요** — `export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home` (시스템 PATH에 java 없음).
-- 이 맥(hazelnut, Apple Silicon)에서 **릴리스 빌드에 Rosetta 필요** (Flutter 3.19.6의 gen_snapshot이 darwin-x64). 설치 완료됨. 근본 해결은 이슈 #10(Flutter 업그레이드).
-- **AAB 빌드 한 번에 디스크 약 2.9GB가 줄었다**(2026-12-11 실측: 여유 3.0GB → 빌드 직후 127MB. 산출물 복사가 `No space left on device`로 한 번 실패). 레포 안 `build/`는 약 420MB였고 나머지는 레포 밖이라 어디에 쌓였는지 확인하지 못했다. 빌드 전에 여유를 4GB 넘게 두는 편이 안전하다(어림).
-- **Flutter가 두 벌이다**: FVM 핀(main은 3.19.6, `.fvm/flutter_sdk`)과 시스템 `flutter`(3.44.2, `/opt/homebrew/share/flutter`). main에서는 `fvm flutter`만 쓴다. PR #49 브랜치는 `.fvmrc`가 3.44.2라 `fvm install 3.44.2`가 필요하다(아직 안 받았다 — 그 브랜치의 analyze·test는 시스템 flutter로 돌렸다). **브랜치를 오간 뒤에는 `fvm flutter pub get`을 다시** 돌려야 `.dart_tool`과 `android/local.properties`가 그 브랜치의 SDK를 가리킨다.
-- **Gradle 캐시(`~/.gradle/caches`)가 비어 있다**(2026-12-12 확인). 다음 안드로이드 빌드는 전부 새로 받는다.
-- `docs/research/raw/`(리뷰 원자료 CSV, 회사명이 든 범주 키워드 파일)는 **PR #50이 머지되기 전까지 main에서 untracked로 보인다**(`.gitignore` 줄이 그 PR에 있다). 그 사이 `git add -A` 금지 — 경로를 지정해서 add 할 것.
+- **apksigner/keytool/jarsigner/`gradlew`엔 JAVA_HOME 필요** — `export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home` (시스템 PATH에 java 없음). keystore 비밀번호는 `-storepass:env 변수이름`으로 넘기면 화면과 프로세스 목록에 남지 않는다.
+- **AAB의 targetSdk 읽는 법이 바뀌었다(AGP 8)** — `build/app/intermediates/bundle_manifest/…`는 이제 없다. AAB에서 `base/manifest/AndroidManifest.xml`과 `base/resources.pb`를 꺼내 zip 하나로 묶고 `~/Library/Android/sdk/build-tools/36.0.0/aapt2 dump xmltree --file AndroidManifest.xml <그 zip>`으로 읽는다(2026-12-13에 이렇게 읽었다).
+- 이 맥(hazelnut, Apple Silicon)에서 **릴리스 빌드에 Rosetta 필요** (Flutter 3.19.6의 gen_snapshot이 darwin-x64). 설치 완료됨. 근본 해결은 이슈 #10(Flutter 업그레이드) — Flutter 3.44.2의 gen_snapshot은 arm64가 든 유니버설 바이너리다(`lipo -archs`로 확인, 2026-12-13). 빌드에 쓰이는 다른 도구까지 다 본 건 아니다.
+- **디스크 — 툴체인이 바뀐 뒤 첫 AAB 빌드는 6.6GB를 쓰고 `No space left on device`로 실패했다**(2026-12-13 실측: 여유 6.7GB → 117MB, 4분 7초). 쌓인 곳: `~/.gradle` +4.0GB(Gradle 8.14.3 배포본 0.7GB, 의존성·변환 캐시 3.3GB), 레포 `build/` 0.6GB(다 되면 1.2GB), **스왑 파일 2GB**. 이 맥은 RAM이 8GB인데 Gradle 힙이 `-Xmx4G`라, 빌드 중에 스왑 파일이 1GB씩 새로 생긴다 — 2026-12-11에 "어디에 쌓였는지 모르겠다"던 부분의 일부가 이것으로 보인다(그때 실측은 한 번에 2.9GB). 캐시가 찬 뒤 이어서 돌린 빌드는 0.64GB만 썼다. **캐시가 차 있으면 4GB, 캐시가 비었거나 툴체인을 바꿨으면 10GB를 두고 시작할 것.**
+  - 빌드가 끝나면 `build/app/intermediates`(1.0GB)는 지워도 된다 — 다시 빌드하면 생긴다. 2026-12-13에 지웠다.
+  - **빌드 뒤 Gradle 데몬을 내릴 것**: `cd android && ./gradlew --stop`(JAVA_HOME 필요). 안 내리면 3시간 동안 떠서 메모리를 쥔다.
+  - ⚠️ **데몬이 내려갈 때 Gradle이 오래 안 쓴 배포본을 스스로 지운다.** 2026-12-13에 `~/.gradle/wrapper/dists`의 `gradle-7.6.3-all`(main이 쓰는 버전, 455MB)과 `gradle-8.11.1-all`(722MB)이 그렇게 사라졌다. **main에서 다음에 빌드하면 7.6.3을 다시 받는다**(자동). `gradle-9.1.0-all`(741MB, 2026-06-07 날짜)은 남아 있는데 이 프로젝트는 쓰지 않는다 — 다른 프로젝트 것일 수 있어 건드리지 않았다.
+- **Flutter가 두 벌이다**: FVM 핀(main은 3.19.6, `.fvm/flutter_sdk`)과 시스템 `flutter`(3.44.2, `/opt/homebrew/share/flutter`). main에서는 `fvm flutter`만 쓴다. PR #49 브랜치는 `.fvmrc`가 3.44.2인데 **fvm에는 3.44.2가 없다** — 그 브랜치의 빌드·analyze·test는 전부 시스템 `flutter`(같은 3.44.2)로 돌렸다. **브랜치를 오간 뒤에는 `pub get`을 다시** 돌려야 `.dart_tool`과 `android/local.properties`가 그 브랜치의 SDK를 가리킨다(main에서는 `fvm flutter pub get`, #49 브랜치에서는 `flutter pub get`).
+  - ⚠️ **#49 브랜치에서 `fvm flutter …`를 치면 fvm이 묻지 않고 3.44.2를 설치하기 시작한다**(`--version`만 쳐도). 2026-12-13에 실수로 한 번 시작돼 1GB가 줄었고, 중단된 설치본(`~/fvm/versions/3.44.2`)은 지워 원래대로 돌려놨다. fvm에 무엇이 있는지는 `ls ~/fvm/versions`로 볼 것.
+  - `build_release.sh`는 fvm이 있으면 `fvm flutter`를 부른다. **#49를 머지한 뒤 첫 릴리스 빌드 때 fvm이 3.44.2를 설치한다**(3.19.6 설치본이 3.7GB다 — 그만큼의 여유가 필요하다). 머지 뒤에는 3.19.6 설치본을 지워 자리를 낼 수 있다(소유자 결정).
+- **Gradle 캐시(`~/.gradle/caches`)**: 2026-12-13에 PR #49 빌드로 채워졌다(3.4GB, Gradle 8.14.3 · AGP 8.11.1용). main(Gradle 7.6.3 · AGP 7.3)용 캐시와 배포본은 없다 — main에서 빌드하면 새로 받는다.
+- `docs/research/raw/`(리뷰 원자료 CSV, 회사명이 든 범주 키워드 파일)는 gitignore 대상이다(PR #50 머지로 `.gitignore` 줄이 main에 들어왔다). 그래도 `git add -A`보다 경로를 지정해서 add 할 것.
 - 화면을 PNG로 뽑는 도구는 `design/target-a-prototypes` 브랜치의 `test/proto/`에 있다(`fvm flutter test test/proto/` → `build/proto_out/`). 맥 시스템 글꼴을 쓰므로 CI에서는 못 돈다. 플래너 시간 눈금 숫자는 테스트 엔진이 못 그려 덧그린다(`docs/IMPOSSIBLE.md` 4번).
-- 리뷰 수집 도구(`google-play-scraper`)는 `build/research_tools/`에 설치돼 있다(gitignore, 지워도 됨). 스크립트는 `docs/research/scripts/`.
+- 리뷰 수집 도구(`google-play-scraper`)를 두던 `build/research_tools/`는 **지금 없다**(2026-12-13의 `flutter clean`이 `build/`를 통째로 지웠다). 다시 설치하는 명령은 `docs/research/2026-12-12_reviews.md`에 있다. 스크립트는 `docs/research/scripts/`.
 - `adb`는 PATH에 없음 → `~/Library/Android/sdk/platform-tools/adb` 직접 사용.
 - **6월 이전 APK를 쓰던 기기는 1회 제거 후 설치 필요** (디버그 키 → 릴리스 키 전환으로 서명 불일치). 그 이후로는 덮어쓰기 업데이트 정상 — S24에서 확인함.
 - 실기기 설치 시 폰 Play Protect가 `INSTALL_FAILED_VERIFICATION_FAILURE`로 막음 → 폰에서 "무시하고 설치" 눌러 통과. (adb로 verifier 끄는 건 지양)
@@ -73,6 +82,27 @@
 - 가입/로그인/인증/계정삭제, PostHog 6이벤트, AI 자동분류(Edge Function), 다기기 동기화, 사용법 가이드.
 
 ## 최근 세션 로그 (최신이 위)
+- **2026-12-13** — 리드(모네) 지시: PR #49 빌드 검증. **빌드 성공(두 번째 시도), 리뷰 대기, 머지 안 함.** 결과는 PR #49 코멘트에도 있다.
+  - **순서**: 여유 6.7GB 확인 → `chore/#10`에 `origin/main` 머지(충돌 없음 — main의 8커밋은 문서, #49는 빌드 설정이라 겹치는 파일이 없다. 리뷰 중인 PR이라 force-push가 필요한 리베이스는 피했다) → `flutter clean` → `flutter build appbundle --release`(시스템 Flutter 3.44.2, JDK 17.0.19).
+  - **1차 시도는 디스크 부족으로 실패**(4분 7초, 여유 6.7GB → 117MB). 코드·Gradle 설정 오류는 로그에 없었다. Gradle 스크립트 평가, Dart AOT(ABI 3개), javac, 리소스 링크, `jni`의 CMake 빌드까지 지나고 `mergeReleaseNativeLibs`에서 멈췄다. 어디에 쌓였는지는 위 '개발 환경 메모'.
+  - **2차 시도 성공**(70초). `flutter clean`을 다시 하지 않고 1차 산출물 위에서 이어 빌드했다. 여유가 1GB 밑으로 가면 빌드를 멈추는 감시 스크립트를 붙였고 발동하지 않았다(최저 2.76GB).
+    - **그래서 "clean 뒤 한 번에 끝난 빌드"는 아니다.** 1차에서 쓰다 만 단계가 온전한지 따로 봤다: AAB 안 `.so` 12개의 ELF 헤더·섹션 테이블이 오류 없이 읽힘, 병합된 `libapp.so` 3개가 원본과 바이트 단위로 같음, dex 2개 체크섬 정상(`dexdump -c`), `unzip -t` 오류 없음. clean부터 한 번에 도는지는 확인하지 못했다 — clean 빌드를 다시 하기엔 여유(3.4GB)가 리드 기준(4GB)에 못 미쳤다.
+  - **AAB**: **57,182,138 bytes(54.5MB, Flutter 표기 57.2MB)**, ABI는 arm64-v8a · armeabi-v7a · x86_64, 파일 SHA-256 `41a4891c0ecda95fe2132a76629ac6f8112be5faf186221169f34951592d1fc6`.
+    - 사본: `~/Desktop/CSB/MyApps/Noting-releases/Noting-v5.3.0-sdk36.aab`(빌드 원본과 `cmp` 동일). 빌드 원본은 `build/app/outputs/bundle/release/app-release.aab`(`flutter clean`하면 사라진다). Drive에는 올리지 않았다.
+    - **AAB 안의 매니페스트에서 읽은 값**: `targetSdkVersion 36` · `minSdkVersion 24` · `compileSdkVersion 36` · `versionCode 15` · `versionName 5.3.0` · 패키지 `com.csb.noting`. `debuggable` · `testOnly` 없음. 번들 메타의 AGP 버전 8.11.1.
+    - 12/11 AAB(23.7MB)보다 30.8MB 크다. 27.5MB가 디버그 심볼, `base/lib`이 21.4 → 23.5MB(새 엔진 + `libdartjni.so` · `libdatastore_shared_counter.so` 추가), 난독화 맵이 0.1 → 0.8MB.
+  - **서명 — 일치, 이번에는 keytool·jarsigner로 직접 봤다**(12/11에는 못 했던 것).
+    - `keytool -list -v -keystore android/app/upload-keystore.jks`의 SHA-256 = `keytool -printcert -jarfile <AAB>`의 SHA-256 = `282d14b7c684f23deb8cfe025af4ad80ad1ac385e0c9e693b0a152e71a81de22`. 인증서 소유자는 개발자 이름이다(`CN=Android Debug` 아님). 알고리즘 SHA256withRSA.
+    - `jarsigner -verify` → **`jar verified.`** 함께 나온 경고 네 종류는 12/11 AAB에서도 같은 종류로 나온다(이 PR로 생긴 게 아니다): 자체 서명 인증서(업로드 키는 원래 그렇다), 타임스탬프 없음, POSIX 권한 속성, "JarFile과 JarInputStream으로 읽은 내용이 다를 수 있음"(둘 다 "매니페스트가 JarInputStream으로는 안 보인다"가 첫 줄이고, 그 아래 나열되는 항목은 서로 다르다 — 새 AAB는 `BUNDLE-METADATA` 항목들). Play가 이 AAB를 받는지는 올려 봐야 안다 — 12/11 AAB도 올린 적이 없다.
+  - **테스트**: `flutter test` 전체 42개 통과(파일 4개). `flutter analyze` 에러 0 · 경고 0 · info 115건(PR 본문과 같다).
+  - **PR에 커밋 하나 추가**(`e093cdb`): 빌드가 `android/gradle.properties`에 스스로 넣은 두 줄. 위 '다음 할 일'의 PR #49 항목 참조.
+  - **이 세션이 맥에 남긴 것 / 바꾼 것**
+    - `~/.gradle`: 1.9GB → 4.8GB. Gradle 8.14.3 배포본과 캐시가 생겼고, **Gradle이 `gradle-7.6.3-all` · `gradle-8.11.1-all` 배포본을 스스로 지웠다**(내가 `gradlew --stop`으로 데몬을 내릴 때 일어났다. 직접 지운 건 아니다). main에서 빌드하면 7.6.3을 다시 받는다.
+    - `flutter clean`으로 레포 `build/`가 비워졌다. 12/11 AAB의 `build/` 사본(`build/app/outputs/flutter-apk/Noting-v5.3.0.aab`)도 같이 사라졌지만 **같은 파일이 `Noting-releases/Noting-v5.3.0.aab`에 있다**(SHA-256 `2f042156…9a12`, 12/11 기록과 일치). `build/research_tools/`(리뷰 수집 도구, "지워도 됨"이라 적혀 있던 것)도 지금 없다.
+    - **실수 하나**: 버전을 확인하려고 `fvm flutter --version`을 쳤다가 fvm의 3.44.2 자동 설치가 시작됐다. 중단된 설치본과 잠금 파일은 지워서 fvm에는 다시 3.19.6만 있다. fvm의 git 캐시(`~/fvm/cache.git`)는 그때 갱신된 채로 남았다(약 0.2GB 늘어난 것으로 보인다).
+    - 스왑 파일 2개(각 1GB)가 1차 빌드 중에 생겼다(파일 시각 01:42 · 01:44 기준). macOS가 알아서 줄이거나 재시동하면 없어진다.
+    - **디스크 여유: 시작 6.7GB → 끝 3.4GB.**
+  - **안 한 것**: 실기기 설치·실행(폰 미연결), `./build_release.sh`의 APK 빌드, clean부터 한 번에 끝나는 빌드, Play Console 업로드, 머지.
 - **2026-12-12** — 리드(모네) 지시: 타겟 A 확정 뒤 다음 단계. Epic #48(문서) + 이슈 #10 재오픈(Flutter). **PR #50, #49 둘 다 리뷰 대기, 머지 안 함.** 앱 동작을 바꾸는 변경은 #49뿐이다.
   - **A-1 경쟁 앱 리뷰** (`docs/research/2026-12-12_reviews.md`): Google Play 한국어 리뷰 18,040건. 열품타 11,377 · 도트타이머 593 · 플랜트리 10 · 타임북 0 · TENS 0, 비교군으로 투두메이트 3,207 · 마이루틴 2,853을 더했다. 열품타 리뷰의 28.0%에 공부·학교 말, 0.14%에 직장 말(199 대 1). 직장 말이 나온 55건을 다 읽으니 자기 근무 이야기는 37건, 그중 마이루틴 17건이 교대·불규칙 근무자였다. 작성자 이름은 저장하지 않았다.
   - **A-2 창업자 기록** (`…_founder_data.md`): 221일 중 213일 기록. 근무 첫 기록 뒤 시간의 66.5%가 근무, 퇴근 뒤 기록 중앙값 2.1시간. 이름 재등장 75.0%. 어제 일치 48.0% 대 7일 전 35.6%. 그만둔 적이 없는 사람이라 **이탈 이유는 이 자료에서 안 나온다.**
