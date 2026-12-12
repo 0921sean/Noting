@@ -5,26 +5,17 @@ allprojects {
     }
 }
 
-rootProject.buildDir = '../build'
+// buildDir 직접 대입은 Gradle 8에서 deprecated — layout API로 같은 위치(레포 루트의 build/)를 가리킨다.
+def newBuildDir = rootProject.layout.buildDirectory.dir("../../build").get()
+rootProject.layout.buildDirectory.value(newBuildDir)
+
 subprojects {
-    project.buildDir = "${rootProject.buildDir}/${project.name}"
+    project.layout.buildDirectory.value(newBuildDir.dir(project.name))
 }
 subprojects {
     project.evaluationDependsOn(':app')
 }
 
-// Kotlin stdlib 버전 충돌 방지 (share_plus 1.8.x vs 기존 1.7.x)
-subprojects {
-    project.configurations.all {
-        resolutionStrategy.eachDependency { details ->
-            if (details.requested.group == 'org.jetbrains.kotlin' &&
-                details.requested.name.startsWith('kotlin-stdlib')) {
-                details.useVersion '1.8.22'
-            }
-        }
-    }
-}
-
 tasks.register("clean", Delete) {
-    delete rootProject.buildDir
+    delete rootProject.layout.buildDirectory
 }

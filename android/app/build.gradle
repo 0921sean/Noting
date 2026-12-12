@@ -38,16 +38,11 @@ android {
     ndkVersion flutter.ndkVersion
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
-    }
-
-    kotlinOptions {
-        jvmTarget = '1.8'
-    }
-
-    sourceSets {
-        main.java.srcDirs += 'src/main/kotlin'
+        // flutter_local_notifications가 요구한다. AGP 8부터는 앱에서 켜지 않으면
+        // checkAarMetadata 단계에서 빌드가 실패한다(AGP 7.3에서는 검사하지 않았다).
+        coreLibraryDesugaringEnabled true
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
     defaultConfig {
@@ -55,7 +50,9 @@ android {
         applicationId "com.csb.noting"
         // You can update the following values to match your application needs.
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
-        minSdkVersion 23
+        // minSdk 23 → Flutter 기본값(3.44.2 기준 24, Android 7.0). 23은 이 Flutter에서 "곧 지원 중단" 경고 대상이다.
+        minSdkVersion flutter.minSdkVersion
+        // Flutter 기본값을 따른다 — 3.44.2 기준 36. Play는 2026-08-31부터 새 앱·업데이트에 36 이상을 요구한다.
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
@@ -86,8 +83,16 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
 flutter {
     source '../..'
 }
 
-dependencies {}
+dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+}
