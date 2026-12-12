@@ -48,6 +48,8 @@ assets/fonts/
 
 # FVM Version Cache
 .fvm/
+# 리서치 원자료 (스토어 리뷰 원문 등) — 레포에는 요약만 올린다
+/docs/research/raw/
 # Secrets / local-only (커밋 금지)
 .env
 .env.*

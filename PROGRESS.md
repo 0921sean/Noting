@@ -3,18 +3,28 @@
 > **매 세션 프로토콜:** 시작 시 이 파일을 먼저 읽고, 끝에 갱신한다.
 > (CLAUDE.md = *고정 지침* / 이 파일 = *매 세션 바뀌는 진행상황·다음 할 일*)
 > `claude -p` 는 스테이트리스라, 이 파일이 세션 간 기억이다.
-> updated: 2026-12-11 (버전 5.3.0+15 + Play용 서명 AAB 첫 빌드 — #46 PR 리뷰 대기. **targetSdk가 33이라 Play 업로드 전 확인 필요** / #44는 머지됐지만 **실기기 미확인**)
+> updated: 2026-12-12 (타겟 A 확정 뒤 근거 리서치·공유 루프·포지셔닝·PRODUCT_DIRECTION v2 — **PR #50 리뷰 대기** / Flutter 3.44.2 + targetSdk 36 — **PR #49 리뷰 대기, CI 초록, 빌드는 한 번도 안 돌림** / 시안 브랜치 `design/target-a-prototypes`는 머지 금지)
 
-## 지금 방향 (2026-11-01 갱신)
+## 지금 방향 (2026-12-12 갱신)
+- **타겟 A 확정(2026-12-12): "하루를 남기는 직장인"** — 25~30세, 회사 + 퇴근 뒤 자기계발. 목적 문장: "모르는 직장인이 30일 뒤에도 매일 기록하고, 그중 일부가 매일 스토리에 하루 한 장을 공유하는 앱." 채점은 PostHog. 문서는 `docs/PRODUCT_DIRECTION.md` v2(PR #50), 접는 기준과 날짜는 그 문서 6.2절(K0 2026-12-27 … K5 2027-03-31).
 - **투두 전용 앱으로 확정.** 메모는 `kMemoEnabled=false`로 **꺼둔 상태**(삭제 아님 — 코드·DB 데이터 모두 보존). 2026-07-13의 "메모와 분리해 플래너 전용으로" 방향이 실제로 실행된 것.
 - 가능하면 **"개인별 개인비서가 붙은 느낌"** 지향 (단 MVP 뒤 레이어 — 출시 전제로 걸지 말 것).
 - 상세 OKR·오케 코멘트: 워크스페이스 `okr/noting.md` 참조.
 
 ## 진행 중 / 다음 할 일 (우선순위)
-- [ ] **targetSdk 33 — Play에 올리기 전에 확인** (#46에서 실측) — 2026-12-11에 만든 AAB의 `targetSdkVersion`은 **33**이다. `android/app/build.gradle`이 `flutter.targetSdkVersion`(Flutter SDK가 정하는 값)을 그대로 쓰기 때문에, Flutter를 올리거나(#10) build.gradle에 숫자를 직접 적어야 바뀐다. Play가 지금 요구하는 대상 API 수준은 **이번에 다시 확인하지 않았다.** 제 기억으로는 2025-08-31부터 새 앱·업데이트에 35 이상을 요구한다 — 맞다면 이 AAB는 Play Console 업로드에서 거절된다. 요구 수준은 Play Console이 업로드할 때 알려준다. 리드 지시로 Flutter 업그레이드는 별도 세션.
+- [ ] **PR #50 리뷰** (문서만, 앱 코드 변경 없음) — 리서치 4종 + PRODUCT_DIRECTION v2 + `docs/IMPOSSIBLE.md` + 이 파일. v2의 접는 기준 K3~K5 숫자·날짜는 담당자가 제안한 값이라 리드 확정 필요.
+- [ ] **PR #49 — 머지 전에 빌드부터** (Flutter 3.19.6 → 3.44.2, AGP 8.11.1 · Gradle 8.14.3 · Kotlin 2.2.20 · Java 17, targetSdk 36). CI(lint·test·label)는 초록이지만 **Gradle을 한 번도 돌리지 않았다** — 디스크 여유 3.7GB라 리드 지시로 빌드를 건너뜀. 순서는 PR 본문 "머지 전 확인": `fvm install 3.44.2` → AAB 빌드 → manifest의 targetSdk 36 / minSdk 24 → 서명 지문 → S24 설치·실행. 여유 10GB는 확보하고 시작할 것(지난 빌드가 한 번에 2.9GB를 썼고, 이번엔 Gradle·AGP·Kotlin을 새로 받는다).
+  - **Play 요구는 35가 아니라 36이다**(2026-08-31부터, developer.android.com/google/play/requirements/target-sdk — 2026-12-12 확인).
+  - targetSdk 36에서 달라지는 동작(화면 끝까지 그리기, 뒤로 가기 미리보기, 정확한 알람 권한)은 실기기에서 봐야 한다. PR 본문에 목록.
+- [ ] **계측 메우기 — 테스터가 쓰기 전에** (제안, 이슈 아직 없음. 크기 S) — 채점표의 첫 지표 "7일 중 기록한 날 수"를 지금은 PostHog로 **잴 수 없다**: ▶ 정지·수동 입력에 이벤트가 없다. `planner_shared`는 공유 창을 닫아도 찍힌다(share_plus 결과를 버림). 가입 경로를 묻는 문항도 없다. 설계는 `docs/research/2026-12-12_share_loop.md` 3절 "전제 0"과 `docs/PRODUCT_DIRECTION.md` 6.1절. 접는 기준 K0(2026-12-27)이 이것이다.
+  - 공유 계측은 `planner_screen.dart` 69~70행을 고쳐야 한다 → **⛔ 불변 규칙 대상 파일이라 소유자 승인 먼저.** `time_recorded`는 `todo_screen.dart`만 고치면 된다.
+- [ ] **"플래너 출력 불변"을 어디까지 풀지 결정** (소유자) — 스토리용 틀·이름표는 공유 버튼이 있는 `planner_screen.dart`를 열어야 한다. 기존 출력은 그대로 두고 형식을 하나 더 만드는 안. `share_loop.md` 4절에 결정할 것 3가지.
+- [ ] **스토어 제목 결정** — Play에서 "Noting"을 검색하면 같은 이름의 다른 앱과 Nothing 계열 앱이 먼저 나온다(2026-12-12). 제목 후보는 `docs/research/2026-12-12_positioning.md` 2절.
+- [ ] **지난주 불러오기의 "불러오는 곳" 다시 보기** — 창업자 기록에서는 어제와 이름이 같은 행이 48.0%, 7일 전과 같은 행이 35.6%였다(월요일만 7일 전이 우세). 한 사람 자료라 바로 바꾸지 말고, `template_applied` 뒤에 지운 할 일 수를 먼저 볼 것. `docs/research/2026-12-12_founder_data.md` 6절.
+- [x] **targetSdk 33 → 요구 수준 확인** (2026-12-12) — 요구는 **36**으로 확인했고, 올리는 변경은 PR #49에 있다(위 항목). 2026-12-11에 만든 AAB(targetSdk 33)는 Play에 올릴 수 없다.
 - [ ] **지난주 같은 요일 불러오기 — 실기기 확인** (#44, PR #45 **머지됨** 2026-12-11) — 첫 출시 범위의 유일한 신규 기능. 로직·메뉴 위젯 테스트는 통과했지만 **실기기와 실제 Supabase에서는 한 번도 안 돌렸다.** 확인 순서 6단계는 PR #45 본문 "머지 전 실기기 확인 순서"(머지는 됐지만 확인은 아직 — **Play에 올리기 전에 볼 것**). 특히 볼 것: 불러온 순서가 앱을 껐다 켜도 같은지, 메뉴로 옮긴 `밀린 할 일 가져오기`가 전과 같은지, 코치마크가 메뉴 버튼 위에 뜨는지.
   - **밀린 할 일 가져오기가 한 번 누르기 → 두 번 누르기로 바뀌었다**(아이콘 → 메뉴). 리드가 한 번 누르기를 원하면 길게 누르기 단축을 붙이기로 PR에 적어 뒀다.
-  - 문서(PRODUCT_DIRECTION 4절)는 "할 일 + 시간 기록" 복사라고 적혀 있지만 지시대로 시간 기록은 복사하지 않는다. 문서는 v2에서 맞출 것.
+  - 문서(PRODUCT_DIRECTION 4절)의 "할 일 + 시간 기록 복사"는 v2에서 "할 일만 복사"로 고쳤다(PR #50).
 - [ ] **제품 방향 문서 — 로컬 원본 stash 처리 결정만 남음** (#42, PR #43 머지됨 2026-12-11) — `docs/PRODUCT_DIRECTION.md`, `docs/PRODUCT_INPUT_from_monet.md`. 레포가 공개라 개인 식별정보 6곳을 플레이스홀더로 바꿨다(위치·종류는 PR #43 본문). **원본은 이 맥의 로컬 stash에만 있다**(`git stash list`의 "LOCAL-ONLY 원본 백업"). ⚠️ 그 stash를 꺼내 그대로 커밋하면 지운 값이 다시 올라간다. 리드가 원본이 필요 없다고 하면 `git stash drop`.
 - [ ] **이 파일 아래 세션 로그(2026-11-01)에 친구의 이메일 주소 전체가 공개돼 있다** — 제3자 정보다. 이번 지시 범위 밖이라 그대로 뒀다. 파일에서 지워도 git 기록에는 남으므로, 지울지·기록까지 정리할지 소유자 결정 필요.
 - [ ] **할 일이 1000개를 넘으면 최신 날짜가 안 보일 수 있음** — 코드상 추론(재현 안 함, DB 확인 안 함). `readAllTodos`는 개수 제한 없이 날짜 오름차순으로 전부 읽는데, Supabase API는 기본으로 한 번에 1000행까지만 돌려준다. 넘으면 **가장 최근 날짜부터** 잘린다. 소유자 기록이 7개월치라 근처일 수 있다. 모네가 읽기 뷰로 `noting_todos` 행 수를 세면 바로 확인된다. 넘었거나 가까우면 최근 N주만 읽게 바꿔야 한다.
@@ -32,7 +42,7 @@
 - [ ] **시간 기록 있는 미완료 할 일이 매번 다시 복사될 수 있음** — 코드상 추론(재현 안 함). 가져오기는 시간 기록이 달린 할 일을 복사하고 원본은 미완료로 남긴다. 복사본을 다른 날 완료해도 원본은 계속 미완료라, 대상 날짜에 같은 이름이 없으면 다음 가져오기 때 또 복사된다. 원본을 어떻게 닫을지 정해야 한다.
 - [ ] **친구에게 새 APK 전달** — 친구가 가진 건 아직 **메모 있는 50MB 버전**. 지금 건네면 19MB·투두 전용이고, 서명이 같아 **삭제 없이 덮어쓰기** 된다. 메모 탭이 사라지는 거라 미리 한마디 필요.
 - [ ] **출시를 막는(blocking) 에러들 해결** ← *구체 목록은 본인/#noting 채널이 채울 것* (지금 미기재)
-- [ ] **Flutter 3.19.6 → 최신 업그레이드 (이슈 #10)** — Android 툴체인(AGP/Gradle/Kotlin/Java/compileSdk) 동반 상향 필요. 지금은 Apple Silicon에서 릴리스 빌드에 Rosetta 필요한 상태. 별건 브랜치로 진행.
+- [ ] **Flutter 3.19.6 → 3.44.2 (이슈 #10 재오픈)** — PR #49. 맨 위 항목 참조.
 - [ ] 개인정보처리방침 + 이용약관 (Play Store 필수)
 - [ ] **APK → AAB 전환** — **서명된 AAB 첫 빌드는 됐다**(#46, 아래 세션 로그). 남은 것: Play Console 업로드(소유자 몫, 위 targetSdk 항목 먼저)와 `build_release.sh`에 AAB를 넣을지 결정. 스크립트는 여전히 직접 배포용 arm64 APK(19MB)만 만들고, AAB는 `fvm flutter build appbundle --release`로 따로 빌드한다.
 - [ ] (뒤 레이어) "개인비서 붙은 느낌" 기능
@@ -49,6 +59,11 @@
 - **apksigner/keytool엔 JAVA_HOME 필요** — `export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home` (시스템 PATH에 java 없음).
 - 이 맥(hazelnut, Apple Silicon)에서 **릴리스 빌드에 Rosetta 필요** (Flutter 3.19.6의 gen_snapshot이 darwin-x64). 설치 완료됨. 근본 해결은 이슈 #10(Flutter 업그레이드).
 - **AAB 빌드 한 번에 디스크 약 2.9GB가 줄었다**(2026-12-11 실측: 여유 3.0GB → 빌드 직후 127MB. 산출물 복사가 `No space left on device`로 한 번 실패). 레포 안 `build/`는 약 420MB였고 나머지는 레포 밖이라 어디에 쌓였는지 확인하지 못했다. 빌드 전에 여유를 4GB 넘게 두는 편이 안전하다(어림).
+- **Flutter가 두 벌이다**: FVM 핀(main은 3.19.6, `.fvm/flutter_sdk`)과 시스템 `flutter`(3.44.2, `/opt/homebrew/share/flutter`). main에서는 `fvm flutter`만 쓴다. PR #49 브랜치는 `.fvmrc`가 3.44.2라 `fvm install 3.44.2`가 필요하다(아직 안 받았다 — 그 브랜치의 analyze·test는 시스템 flutter로 돌렸다). **브랜치를 오간 뒤에는 `fvm flutter pub get`을 다시** 돌려야 `.dart_tool`과 `android/local.properties`가 그 브랜치의 SDK를 가리킨다.
+- **Gradle 캐시(`~/.gradle/caches`)가 비어 있다**(2026-12-12 확인). 다음 안드로이드 빌드는 전부 새로 받는다.
+- `docs/research/raw/`(리뷰 원자료 CSV, 회사명이 든 범주 키워드 파일)는 **PR #50이 머지되기 전까지 main에서 untracked로 보인다**(`.gitignore` 줄이 그 PR에 있다). 그 사이 `git add -A` 금지 — 경로를 지정해서 add 할 것.
+- 화면을 PNG로 뽑는 도구는 `design/target-a-prototypes` 브랜치의 `test/proto/`에 있다(`fvm flutter test test/proto/` → `build/proto_out/`). 맥 시스템 글꼴을 쓰므로 CI에서는 못 돈다. 플래너 시간 눈금 숫자는 테스트 엔진이 못 그려 덧그린다(`docs/IMPOSSIBLE.md` 4번).
+- 리뷰 수집 도구(`google-play-scraper`)는 `build/research_tools/`에 설치돼 있다(gitignore, 지워도 됨). 스크립트는 `docs/research/scripts/`.
 - `adb`는 PATH에 없음 → `~/Library/Android/sdk/platform-tools/adb` 직접 사용.
 - **6월 이전 APK를 쓰던 기기는 1회 제거 후 설치 필요** (디버그 키 → 릴리스 키 전환으로 서명 불일치). 그 이후로는 덮어쓰기 업데이트 정상 — S24에서 확인함.
 - 실기기 설치 시 폰 Play Protect가 `INSTALL_FAILED_VERIFICATION_FAILURE`로 막음 → 폰에서 "무시하고 설치" 눌러 통과. (adb로 verifier 끄는 건 지양)
@@ -58,6 +73,15 @@
 - 가입/로그인/인증/계정삭제, PostHog 6이벤트, AI 자동분류(Edge Function), 다기기 동기화, 사용법 가이드.
 
 ## 최근 세션 로그 (최신이 위)
+- **2026-12-12** — 리드(모네) 지시: 타겟 A 확정 뒤 다음 단계. Epic #48(문서) + 이슈 #10 재오픈(Flutter). **PR #50, #49 둘 다 리뷰 대기, 머지 안 함.** 앱 동작을 바꾸는 변경은 #49뿐이다.
+  - **A-1 경쟁 앱 리뷰** (`docs/research/2026-12-12_reviews.md`): Google Play 한국어 리뷰 18,040건. 열품타 11,377 · 도트타이머 593 · 플랜트리 10 · 타임북 0 · TENS 0, 비교군으로 투두메이트 3,207 · 마이루틴 2,853을 더했다. 열품타 리뷰의 28.0%에 공부·학교 말, 0.14%에 직장 말(199 대 1). 직장 말이 나온 55건을 다 읽으니 자기 근무 이야기는 37건, 그중 마이루틴 17건이 교대·불규칙 근무자였다. 작성자 이름은 저장하지 않았다.
+  - **A-2 창업자 기록** (`…_founder_data.md`): 221일 중 213일 기록. 근무 첫 기록 뒤 시간의 66.5%가 근무, 퇴근 뒤 기록 중앙값 2.1시간. 이름 재등장 75.0%. 어제 일치 48.0% 대 7일 전 35.6%. 그만둔 적이 없는 사람이라 **이탈 이유는 이 자료에서 안 나온다.**
+  - **B 공유 루프** (`…_share_loop.md`): 실제 `PlannerScreen`을 그려서 쟀다 — 출력 1125×2001px(9:16과 1px 차이), 1080×1920 기준 날짜 줄이 상단 250px 구역 안, 하단 340px 구역 32px 침범, 마지막 시간 줄 44%가 걸림, 앱 이름 없음. 시안 2개와 제안(계측 → 스토리 틀 → 하루 끝 카드 → 주간 한 장). 매일 연속 기록 숫자는 넣지 않기를 권했다. **앱 코드는 안 바꿨다.**
+  - **C 포지셔닝** (`…_positioning.md`): 3방향 문구(짧은 설명 55~64자, 학생 말 0건)와 첫 화면 스크린샷. 시안 위젯은 `design/target-a-prototypes` 브랜치에만 있다(PR 없음, 머지 금지). `OnboardingScreen`에 `variant`를 넘기면 시안 문구가 나오고, 안 넘기면 지금 화면 그대로다.
+  - **A-3 PRODUCT_DIRECTION v2**: 타겟 A 확정, 7절 Q1 해결, 지표 정의, 접는 기준 K0~K5. 쓰다가 확인한 것 — **시간 기록 이벤트가 없어 채점표 첫 지표를 못 잰다.**
+  - **D Flutter 업그레이드 (PR #49)**: 3.19.6 → 3.44.2. `flutter_timezone` 1.0.8이 새 Flutter에 없는 클래스를 써서 4.1.1로 올렸고, 알림 플러그인이 요구하는 디슈가링을 켰다. AGP·Gradle·Kotlin은 Flutter 3.44.2가 경고 없이 받는 가장 낮은 조합으로 맞췄다(템플릿 기본값인 AGP 9는 플러그인들이 아직 옛 문법을 써서 피했다). 로컬에서 analyze 에러·경고 0, 테스트 42개 통과, CI 초록. **빌드는 안 했다.**
+  - **못 한 것**은 `docs/IMPOSSIBLE.md`에 9건: 세 앱의 리뷰 500개, App Store 피드(한국 스토어만 빈 응답), #49 빌드, 시간 눈금 글자 렌더, 실제 인스타그램 화면 확인 등.
+  - 세션 중 디스크 여유가 3.5GB → 8.2GB로 늘었다(이유 모름). 그래도 빌드는 지시대로 하지 않았다.
 - **2026-12-11 (후속)** — 버전 bump + Play용 서명 AAB 첫 빌드 (이슈 #46, PR 리뷰 대기, 머지 안 함). 리드(모네) 지시. 앱 코드 변경 없음.
   - **AAB**: `fvm flutter build appbundle --release`, ABI는 arm64-v8a·armeabi-v7a·x86_64. **24,881,468 bytes(23.7MB)**, 파일 SHA-256 `2f0421561d288488418aa29dcb9a97844641c4bdf43db21a70ccc547d2b89a12`.
     - 경로: `build/app/outputs/flutter-apk/Noting-v5.3.0.aab` (직접 배포용 APK를 두던 폴더. 빌드 원본 `build/app/outputs/bundle/release/app-release.aab`와 바이트 단위로 같다).
