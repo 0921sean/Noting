@@ -3,7 +3,7 @@
 > **매 세션 프로토콜:** 시작 시 이 파일을 먼저 읽고, 끝에 갱신한다.
 > (CLAUDE.md = *고정 지침* / 이 파일 = *매 세션 바뀌는 진행상황·다음 할 일*)
 > `claude -p` 는 스테이트리스라, 이 파일이 세션 간 기억이다.
-> updated: 2026-12-13 (PR #49 빌드 검증 — **서명 AAB 빌드 성공, AAB에서 targetSdk 36 실측, 서명 지문 일치, 테스트 42개 통과. 리뷰 대기, 머지 안 함.** 실기기 확인은 아직 / PR #50은 2026-12-12 머지됨 / 시안 브랜치 `design/target-a-prototypes`는 머지 금지)
+> updated: 2026-12-13 (하루 플래너 이미지 헤드리스 렌더 — **PR #52 리뷰 대기, 머지 안 함. 실기기 공유 이미지와의 대조는 아직 못 했다** / PR #49는 머지됨 — main이 Flutter 3.44.2다(시스템 `flutter`를 쓸 것) / PR #50은 2026-12-12 머지됨 / 시안 브랜치 `design/target-a-prototypes`는 머지 금지)
 
 ## 지금 방향 (2026-12-12 갱신)
 - **타겟 A 확정(2026-12-12): "하루를 남기는 직장인"** — 25~30세, 회사 + 퇴근 뒤 자기계발. 목적 문장: "모르는 직장인이 30일 뒤에도 매일 기록하고, 그중 일부가 매일 스토리에 하루 한 장을 공유하는 앱." 채점은 PostHog. 문서는 `docs/PRODUCT_DIRECTION.md` v2(PR #50), 접는 기준과 날짜는 그 문서 6.2절(K0 2026-12-27 … K5 2027-03-31).
@@ -12,8 +12,13 @@
 - 상세 OKR·오케 코멘트: 워크스페이스 `okr/noting.md` 참조.
 
 ## 진행 중 / 다음 할 일 (우선순위)
+- [ ] **PR #52 — 하루 플래너 공유 이미지 헤드리스 렌더** (이슈 #51, 리뷰 대기, 머지 안 함). `scripts/render_daily.sh 2026-12-13 out/ [--frame]` → 앱 공유 버튼과 같은 1125×2001 PNG + 스토리용 1080×1920 JPEG. 폰이 필요 없다. **앱 코드는 안 바꿨다**(`lib/` 0줄). 설명서는 `docs/RENDER_DAILY.md`.
+  - **아직 안 한 것 — 실기기 공유 이미지와의 대조.** 폰이 연결돼 있지 않았고 공유본도 없었다. 승범이 같은 날짜의 공유 PNG **원본** 한 장을 주면 `scripts/render_daily_compare.py 기기.png out/planner_YYYYMMDD.png out/대조.png`로 바로 대조된다. 근거가 코드뿐인 전제 두 가지: 시간 눈금 숫자가 기기에서 Roboto로 그려진다는 것, 폰의 글자 크기 설정이 기본값이라는 것(다르면 `--text-scale`).
+  - 스토리용 틀(`--frame`: 안전영역 안으로 줄이고 아래에 `Noting` 한 줄)은 이 도구에만 있다. **앱 공유 버튼에 넣는 것은 별도 PR**이고 `planner_screen.dart`를 열어야 한다(아래 "출력 불변" 항목).
+  - 인스타그램 업로드는 모네 몫이다(이 레포 범위 아님). 머지 뒤 모네 쪽에서 이 명령을 부르면 된다.
+  - ⚠️ **머지한 뒤 원래 체크아웃을 pull하기 전에 치울 것이 있다** — 아래 '개발 환경 메모'의 "2026-12-13 세션이 남긴 로컬 상태".
 - [x] **PR #50** (문서만) — 2026-12-12 머지됨. v2의 접는 기준 K3~K5 숫자·날짜는 담당자가 제안한 값이다 — 리드가 확정했는지는 이 파일에 기록이 없다.
-- [ ] **PR #49 — 빌드는 확인됨. 남은 건 실기기 확인과 리드의 머지** (Flutter 3.19.6 → 3.44.2, AGP 8.11.1 · Gradle 8.14.3 · Kotlin 2.2.20 · Java 17, targetSdk 36). **2026-12-13에 서명 AAB를 빌드했다**(아래 세션 로그). AAB 안에서 읽은 값은 targetSdk 36 · minSdk 24 · versionCode 15, 서명 지문 일치, `jarsigner -verify` 통과, 테스트 42개 통과. 사본은 `~/Desktop/CSB/MyApps/Noting-releases/Noting-v5.3.0-sdk36.aab`. **머지는 리드가 리뷰한 뒤 직접 한다.**
+- [ ] **PR #49 — 머지됨(2026-12-13 02:10 KST). 남은 건 실기기 확인** (Flutter 3.19.6 → 3.44.2, AGP 8.11.1 · Gradle 8.14.3 · Kotlin 2.2.20 · Java 17, targetSdk 36). **2026-12-13에 서명 AAB를 빌드했다**(아래 세션 로그). AAB 안에서 읽은 값은 targetSdk 36 · minSdk 24 · versionCode 15, 서명 지문 일치, `jarsigner -verify` 통과, 테스트 42개 통과. 사본은 `~/Desktop/CSB/MyApps/Noting-releases/Noting-v5.3.0-sdk36.aab`.
   - **아직 안 한 것**: S24 설치·실행(로그인 유지, 할 일 추가, ▶ 타이머와 배너, 플래너 열기·공유, 설정)과 targetSdk 36에서 달라지는 동작 네 가지(화면 끝까지 그리기, 뒤로 가기 미리보기, 큰 화면 세로 고정, 알림) — 목록은 PR 본문. 폰이 연결돼 있지 않았다. `./build_release.sh`의 APK 빌드와 파일 이름도 안 봤다(스크립트가 Drive에 올리는데 그 지시는 없었다).
   - **빌드가 `android/gradle.properties`를 고친다** — Flutter 3.44.2가 빌드할 때 `android.builtInKotlin=false` · `android.newDsl=false` 두 줄을 스스로 넣는다. 안 넣어 두면 빌드할 때마다 작업 트리가 더러워져서 PR에 커밋으로 넣었다(`e093cdb`). CI는 Gradle을 돌리지 않아 이런 변화를 못 잡는다.
   - **다음 Flutter 업그레이드 때 깨진다는 예고가 떴다** — 빌드 경고: 앱과 `flutter_timezone` · `share_plus`가 Kotlin Gradle Plugin을 직접 적용하는데, 이후 Flutter에서는 빌드 실패가 된다("Built-in Kotlin"으로 옮겨야 함). 지금은 경고일 뿐이고 빌드는 된다.
@@ -22,6 +27,8 @@
 - [ ] **계측 메우기 — 테스터가 쓰기 전에** (제안, 이슈 아직 없음. 크기 S) — 채점표의 첫 지표 "7일 중 기록한 날 수"를 지금은 PostHog로 **잴 수 없다**: ▶ 정지·수동 입력에 이벤트가 없다. `planner_shared`는 공유 창을 닫아도 찍힌다(share_plus 결과를 버림). 가입 경로를 묻는 문항도 없다. 설계는 `docs/research/2026-12-12_share_loop.md` 3절 "전제 0"과 `docs/PRODUCT_DIRECTION.md` 6.1절. 접는 기준 K0(2026-12-27)이 이것이다.
   - 공유 계측은 `planner_screen.dart` 69~70행을 고쳐야 한다 → **⛔ 불변 규칙 대상 파일이라 소유자 승인 먼저.** `time_recorded`는 `todo_screen.dart`만 고치면 된다.
 - [ ] **"플래너 출력 불변"을 어디까지 풀지 결정** (소유자) — 스토리용 틀·이름표는 공유 버튼이 있는 `planner_screen.dart`를 열어야 한다. 기존 출력은 그대로 두고 형식을 하나 더 만드는 안. `share_loop.md` 4절에 결정할 것 3가지.
+  - 2026-12-13: 스토리용 틀은 소유자가 12-12에 허용했고, 헤드리스 도구에 먼저 들어갔다(PR #52). 앱 쪽은 아직이다.
+  - "불변을 테스트로 지킬지"(share_loop.md 4절 3번)에 쓸 재료가 생겼다 — 같은 도구로 **Flutter 3.19.6과 3.44.2의 플래너 그림이 픽셀 단위로 같은 것**을 확인했다(세 날짜, 다른 픽셀 0개). 다만 이 도구는 맥과 Samanco 글꼴이 있어야 해서 CI에서는 못 돈다.
 - [ ] **스토어 제목 결정** — Play에서 "Noting"을 검색하면 같은 이름의 다른 앱과 Nothing 계열 앱이 먼저 나온다(2026-12-12). 제목 후보는 `docs/research/2026-12-12_positioning.md` 2절.
 - [ ] **지난주 불러오기의 "불러오는 곳" 다시 보기** — 창업자 기록에서는 어제와 이름이 같은 행이 48.0%, 7일 전과 같은 행이 35.6%였다(월요일만 7일 전이 우세). 한 사람 자료라 바로 바꾸지 말고, `template_applied` 뒤에 지운 할 일 수를 먼저 볼 것. `docs/research/2026-12-12_founder_data.md` 6절.
 - [x] **targetSdk 33 → 요구 수준 확인** (2026-12-12) — 요구는 **36**으로 확인했고, 올리는 변경은 PR #49에 있다(위 항목). 2026-12-11에 만든 AAB(targetSdk 33)는 Play에 올릴 수 없다.
@@ -66,12 +73,18 @@
   - 빌드가 끝나면 `build/app/intermediates`(1.0GB)는 지워도 된다 — 다시 빌드하면 생긴다. 2026-12-13에 지웠다.
   - **빌드 뒤 Gradle 데몬을 내릴 것**: `cd android && ./gradlew --stop`(JAVA_HOME 필요). 안 내리면 3시간 동안 떠서 메모리를 쥔다.
   - ⚠️ **데몬이 내려갈 때 Gradle이 오래 안 쓴 배포본을 스스로 지운다.** 2026-12-13에 `~/.gradle/wrapper/dists`의 `gradle-7.6.3-all`(main이 쓰는 버전, 455MB)과 `gradle-8.11.1-all`(722MB)이 그렇게 사라졌다. **main에서 다음에 빌드하면 7.6.3을 다시 받는다**(자동). `gradle-9.1.0-all`(741MB, 2026-06-07 날짜)은 남아 있는데 이 프로젝트는 쓰지 않는다 — 다른 프로젝트 것일 수 있어 건드리지 않았다.
+- ⚠️ **2026-12-13 갱신 — #49가 머지돼 main의 `.fvmrc`가 3.44.2다. 이제 main에서도 시스템 `flutter`를 쓴다.** 바로 아래 항목의 "main에서는 `fvm flutter`만 쓴다"는 옛말이다. fvm에는 여전히 3.19.6만 있고 `.fvm/flutter_sdk` 링크도 3.19.6을 가리킨다 — **main에서 `fvm flutter …`를 치면 3.44.2 설치가 시작된다**(`build_release.sh`도 fvm이 있으면 그렇게 부른다). 2026-12-13에 main 기준 브랜치에서 시스템 `flutter`로 `pub get` · `analyze` · `test`(60개) · `build bundle`을 돌렸다.
+- **2026-12-13 세션(PR #52)이 남긴 로컬 상태 — 정리 필요**
+  - 작업은 임시 워크트리 `build/wt_3196`에서 했다(로컬 브랜치 `feat/#51-daily-render-wt` → 원격 `feat/#51-daily-render`). `build/` 아래라 `flutter clean`을 하면 폴더가 사라진다. 커밋은 전부 푸시돼 있어 잃는 것은 없고, 그 뒤 `git worktree prune`으로 등록만 지우면 된다. 직접 치우려면 `git worktree remove --force build/wt_3196`. 이 워크트리에는 gitignore 파일 사본(`lib/config.dart`, Samanco 글꼴)도 들어 있다.
+  - **원래 체크아웃(레포 루트)에는 로컬 브랜치 `feat/#51-daily-render`가 체크아웃돼 있고(커밋 없음 — main과 같은 커밋), 초안 파일 네 묶음이 untracked로 남아 있다**: `tool/`, `scripts/`, `test/render_daily_test.dart`, `docs/render_daily/`. 워크트리로 옮기기 전의 사본이라 PR의 최종본보다 오래됐다. **#52가 머지된 뒤 main을 pull하기 전에 이 넷을 지워야 한다** — 안 지우면 pull이 "untracked working tree files would be overwritten"으로 멈춘다. `git switch main` 뒤 그 로컬 브랜치도 지우면 된다(`git branch -D 'feat/#51-daily-render'`). 세션 도중에 작업 폴더가 워크트리로 바뀌어서 원래 체크아웃은 그대로 두었다.
+  - 번들이 두 곳의 `build/render_daily/`에 약 100MB씩 있다(지워도 된다 — 다음 실행 때 다시 생긴다). **디스크 여유: 시작 2.9GB → 끝 2.3GB.**
+  - 2026-12-12, 2026-12-13 결과 그림 사본: `~/Desktop/CSB/MyApps/Noting-releases/daily-render/`(레포 밖). 실제 하루 기록이라 레포에는 올리지 않았다.
 - **Flutter가 두 벌이다**: FVM 핀(main은 3.19.6, `.fvm/flutter_sdk`)과 시스템 `flutter`(3.44.2, `/opt/homebrew/share/flutter`). main에서는 `fvm flutter`만 쓴다. PR #49 브랜치는 `.fvmrc`가 3.44.2인데 **fvm에는 3.44.2가 없다** — 그 브랜치의 빌드·analyze·test는 전부 시스템 `flutter`(같은 3.44.2)로 돌렸다. **브랜치를 오간 뒤에는 `pub get`을 다시** 돌려야 `.dart_tool`과 `android/local.properties`가 그 브랜치의 SDK를 가리킨다(main에서는 `fvm flutter pub get`, #49 브랜치에서는 `flutter pub get`).
   - ⚠️ **#49 브랜치에서 `fvm flutter …`를 치면 fvm이 묻지 않고 3.44.2를 설치하기 시작한다**(`--version`만 쳐도). 2026-12-13에 실수로 한 번 시작돼 1GB가 줄었고, 중단된 설치본(`~/fvm/versions/3.44.2`)은 지워 원래대로 돌려놨다. fvm에 무엇이 있는지는 `ls ~/fvm/versions`로 볼 것.
   - `build_release.sh`는 fvm이 있으면 `fvm flutter`를 부른다. **#49를 머지한 뒤 첫 릴리스 빌드 때 fvm이 3.44.2를 설치한다**(3.19.6 설치본이 3.7GB다 — 그만큼의 여유가 필요하다). 머지 뒤에는 3.19.6 설치본을 지워 자리를 낼 수 있다(소유자 결정).
 - **Gradle 캐시(`~/.gradle/caches`)**: 2026-12-13에 PR #49 빌드로 채워졌다(3.4GB, Gradle 8.14.3 · AGP 8.11.1용). main(Gradle 7.6.3 · AGP 7.3)용 캐시와 배포본은 없다 — main에서 빌드하면 새로 받는다.
 - `docs/research/raw/`(리뷰 원자료 CSV, 회사명이 든 범주 키워드 파일)는 gitignore 대상이다(PR #50 머지로 `.gitignore` 줄이 main에 들어왔다). 그래도 `git add -A`보다 경로를 지정해서 add 할 것.
-- 화면을 PNG로 뽑는 도구는 `design/target-a-prototypes` 브랜치의 `test/proto/`에 있다(`fvm flutter test test/proto/` → `build/proto_out/`). 맥 시스템 글꼴을 쓰므로 CI에서는 못 돈다. 플래너 시간 눈금 숫자는 테스트 엔진이 못 그려 덧그린다(`docs/IMPOSSIBLE.md` 4번).
+- 화면을 PNG로 뽑는 도구는 `design/target-a-prototypes` 브랜치의 `test/proto/`에 있다(`fvm flutter test test/proto/` → `build/proto_out/`). 맥 시스템 글꼴을 쓰므로 CI에서는 못 돈다. 플래너 시간 눈금 숫자는 테스트 엔진이 못 그려 덧그린다(`docs/IMPOSSIBLE.md` 4번). **플래너 공유 이미지만 필요하면 `scripts/render_daily.sh`를 쓸 것**(PR #52) — 눈금 숫자까지 엔진이 그린다.
 - 리뷰 수집 도구(`google-play-scraper`)를 두던 `build/research_tools/`는 **지금 없다**(2026-12-13의 `flutter clean`이 `build/`를 통째로 지웠다). 다시 설치하는 명령은 `docs/research/2026-12-12_reviews.md`에 있다. 스크립트는 `docs/research/scripts/`.
 - `adb`는 PATH에 없음 → `~/Library/Android/sdk/platform-tools/adb` 직접 사용.
 - **6월 이전 APK를 쓰던 기기는 1회 제거 후 설치 필요** (디버그 키 → 릴리스 키 전환으로 서명 불일치). 그 이후로는 덮어쓰기 업데이트 정상 — S24에서 확인함.
@@ -82,6 +95,18 @@
 - 가입/로그인/인증/계정삭제, PostHog 6이벤트, AI 자동분류(Edge Function), 다기기 동기화, 사용법 가이드.
 
 ## 최근 세션 로그 (최신이 위)
+- **2026-12-13 (저녁)** — 리드(모네) 지시: 하루 플래너 공유 이미지 헤드리스 렌더. 이슈 #51, **PR #52 리뷰 대기, 머지 안 함.** 앱 코드 변경 없음.
+  - **만든 것**: `scripts/render_daily.sh 날짜 out/ [--frame]`. 소유자 전용 읽기 뷰(`openclaw.todos` · `time_records`)에서 하루치를 읽어, 실제 `PlannerScreen`을 띄우고 공유 버튼이 찍는 RepaintBoundary를 같은 `toImage(pixelRatio: 3.0)`로 찍는다. 1125×2001 PNG, 그것을 자르지 않고 맞춘 1080×1920 JPEG, 선택으로 스토리용 틀 JPEG. 테마는 `NotingApp`에서 꺼내 쓰고, 행 해석은 `fromMap`, 순서는 앱과 같다. 플래너 쪽 파일은 한 줄도 안 바꿨다.
+  - **12-12에 못 그린 시간 눈금 숫자를 풀었다** (`docs/IMPOSSIBLE.md` 12-12 4번에 "해결" 표시). `flutter test`는 엔진에 `--use-test-fonts`를 고정으로 넘기고, 그 상태에서는 글꼴 이름 없는 글자가 무엇을 등록해도 네모다(Roboto를 여섯 이름으로 등록해도 폭이 16.0 그대로). 같은 엔진 `flutter_tester`를 그 옵션 없이 직접 돌리면 `.AppleSystemUIFont` 이름에 Roboto를 등록하는 순간 폭이 8.98로 바뀐다. 그래서 `flutter build bundle` → `flutter_tester` 직접 실행으로 갔다. 글꼴이 실제로 바뀌었는지는 실행할 때마다 폭으로 확인하고, 아니면 그리지 않고 실패한다.
+  - **검증**
+    - 2026-12-12, 2026-12-13 실제 데이터와 예시 데이터로 뽑았다. 6~15초(번들이 있으면 5.7 · 6.1초, 코드가 바뀐 뒤 첫 실행 14.8 · 15.4초). 같은 입력 두 번 → 바이트 단위로 같다.
+    - **Flutter 3.19.6 엔진과 3.44.2 엔진의 그림이 픽셀 단위로 같다**(세 날짜, 2,251,125픽셀 중 다른 픽셀 0개). #49 머지 직전 커밋(`99342db`)을 워크트리로 꺼내 `~/fvm/versions/3.19.6`의 flutter를 직접 불러 같은 도구를 돌렸다(`fvm` 명령은 안 썼다). 비교 도구가 다른 그림을 다르다고 하는지도 봤다(다른 날짜끼리 4.95%).
+    - `flutter test` 60개 통과(신규 18), `flutter analyze` 에러 0 · 경고 0 · info 115건(main과 같다).
+    - 테스트가 결함 하나를 잡았다: 잘린 글꼴 파일을 읽을 때는 통과시키고 나중에 터지던 것 → 읽는 시점에 확인하도록 고쳤다.
+  - **못 한 것 — 실기기 공유 이미지와의 대조.** `docs/IMPOSSIBLE.md` 2026-12-13 1번. 폰 미연결(`adb devices` 빈 목록), 이 맥과 모네 작업 폴더에서 1125×2001 공유본을 못 찾았다. 3.19.6과 같다는 것은 "엔진 버전이 달라도 같다"는 확인이지 "기기와 같다"는 확인이 아니다.
+  - **겪은 것**: 번들 출력 폴더를 상대 경로로 빌드했다가 절대 경로로 바꾸자 Flutter 빌드 캐시가 에셋 묶음에서 Samanco를 빠뜨렸다(한 번 더 빌드하면 채워진다 — 세 번 빌드해 순서를 확인했다). 스크립트가 번들이 온전한지 보고 한 번 더 빌드하게 했다.
+  - **결과물**: `~/Desktop/CSB/MyApps/Noting-releases/daily-render/`에 `planner_20261212.png` · `_story.jpg` · `_story_framed.jpg`, `planner_20261213.*` 같은 세 개. 12-13은 17:47 KST 시점의 기록이다(하루가 끝나기 전). 레포와 PR에는 올리지 않았다 — PR의 그림은 지어낸 하루(`docs/render_daily/sample_day.json`)다.
+  - **이 세션이 맥에 남긴 것**은 위 '개발 환경 메모'의 "2026-12-13 세션이 남긴 로컬 상태". 요약: 임시 워크트리 `build/wt_3196`, 원래 체크아웃의 untracked 초안 파일 넷과 빈 로컬 브랜치, 디스크 0.6GB.
 - **2026-12-13** — 리드(모네) 지시: PR #49 빌드 검증. **빌드 성공(두 번째 시도), 리뷰 대기, 머지 안 함.** 결과는 PR #49 코멘트에도 있다.
   - **순서**: 여유 6.7GB 확인 → `chore/#10`에 `origin/main` 머지(충돌 없음 — main의 8커밋은 문서, #49는 빌드 설정이라 겹치는 파일이 없다. 리뷰 중인 PR이라 force-push가 필요한 리베이스는 피했다) → `flutter clean` → `flutter build appbundle --release`(시스템 Flutter 3.44.2, JDK 17.0.19).
   - **1차 시도는 디스크 부족으로 실패**(4분 7초, 여유 6.7GB → 117MB). 코드·Gradle 설정 오류는 로그에 없었다. Gradle 스크립트 평가, Dart AOT(ABI 3개), javac, 리소스 링크, `jni`의 CMake 빌드까지 지나고 `mergeReleaseNativeLibs`에서 멈췄다. 어디에 쌓였는지는 위 '개발 환경 메모'.

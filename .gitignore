@@ -57,3 +57,6 @@ assets/fonts/
 *.db
 *.session
 *.session-journal
+
+# 하루 플래너 이미지 결과물 (scripts/render_daily.sh) — 실제 하루 기록이 들어 있다. 레포가 공개라 올리지 않는다
+/out/
