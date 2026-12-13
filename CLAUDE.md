@@ -165,6 +165,9 @@ supabase/
 └── tests/openclaw_timer_local.mjs     # 위 SQL 로컬 검증 (PGlite)
 supabase_schema.sql           # 정본 스키마 (CREATE + RLS + INDEX)
 docs/OPENCLAW_WRITE_PATH.md   # 외부 비서 읽기/쓰기 경로 (openclaw 스키마) 설명서
+scripts/render_daily.sh       # 하루 플래너 공유 이미지를 폰 없이 뽑기 (PNG + 스토리용 JPEG)
+tool/render_daily/            # 위 스크립트의 본체 — PlannerScreen을 그대로 띄워 찍는다 (앱에는 안 들어감)
+docs/RENDER_DAILY.md          # 위 도구 설명서 (왜 flutter test가 아닌지, 확인한 것·못 한 것)
 ```
 
 ## "지금 뭐부터 하지" 가이드
