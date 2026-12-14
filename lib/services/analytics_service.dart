@@ -18,11 +18,27 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config.dart';
 
+/// 시간 기록이 어느 길로 저장됐는지 — `time_recorded`의 `source` 속성.
+/// 문자열 대신 enum인 이유: 부르는 곳(todo_screen)은 화면 테스트가 없어 오타를 잡을 길이 없다.
+enum TimeRecordSource {
+  /// ▶ 타이머를 멈춰서
+  timer,
+
+  /// '직접 입력'으로 시작·끝을 골라서
+  manual,
+}
+
 class AnalyticsService {
   static const _kAnonIdKey = 'analytics_anon_id';
   static const _kUserIdKey = 'analytics_user_id';
   static bool _enabled = false;
   static String? _distinctId; // 현재 활성 ID (user UUID 또는 anon)
+
+  /// 테스트 전용 — 전송하는 대신 (이벤트 이름, 속성)을 받아 본다.
+  /// CI의 config 더미는 PostHog 키가 비어 있어 [_enabled]가 꺼진다. 이 구멍이 없으면
+  /// "어떤 이벤트가 어떤 속성으로 나가는지"를 테스트가 확인할 길이 없다.
+  @visibleForTesting
+  static void Function(String event, Map<String, Object> props)? debugSink;
 
   /// main.dart에서 호출. 익명 ID 로드/생성 + 저장된 user ID 복원.
   static Future<void> initialize() async {
@@ -71,6 +87,11 @@ class AnalyticsService {
 
   static Future<void> _send(String event,
       {Map<String, Object>? props, Map<String, Object>? extra}) async {
+    final sink = debugSink;
+    if (sink != null) {
+      sink(event, {...?props});
+      return;
+    }
     if (!_enabled || _distinctId == null) return;
     if (kDebugMode) {
       debugPrint('[analytics] $event ${props ?? {}}');
@@ -116,6 +137,22 @@ class AnalyticsService {
   static Future<void> noteCreated() => _send('note_created');
   static Future<void> todoCreated() => _send('todo_created');
   static Future<void> plannerShared() => _send('planner_shared');
+
+  // ── 채점표 (docs/PRODUCT_DIRECTION.md 6.1절) ────────────────────────────
+  /// 시간 기록 한 건이 **끝 시각까지 저장됐을 때** (#60). 채점표 첫 지표
+  /// "7일 중 기록한 날 수"는 이 이벤트가 1건 이상 있는 날을 센다.
+  ///
+  /// [minutes]는 기록 길이. 시작 시각을 알 수 없으면 뺀다 — 그래도 "기록한 날"은 세야
+  /// 하므로 이벤트 자체는 보낸다. 0분(같은 분에 시작·정지)도 그대로 보낸다 — 걸러 볼지는
+  /// 읽는 쪽이 `minutes`로 정한다.
+  static Future<void> timeRecorded({
+    required TimeRecordSource source,
+    int? minutes,
+  }) =>
+      _send('time_recorded', props: {
+        'source': source.name,
+        if (minutes != null) 'minutes': minutes,
+      });
 
   // ── 2차 ────────────────────────────────────────────────────────────────
   static Future<void> aiClassifyUsed(

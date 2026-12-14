@@ -10,6 +10,7 @@ import '../models/time_record.dart';
 import '../services/notification_service.dart';
 import '../utils/planner_colors.dart';
 import '../utils/coach_mark.dart';
+import '../utils/recorded_minutes.dart';
 import '../utils/tour.dart';
 import '../utils/weekly_template.dart';
 import 'planner_screen.dart';
@@ -538,6 +539,18 @@ class _TodoScreenState extends State<TodoScreen> {
 
   bool _isRunning(int todoId) => _activeRecordIds.containsKey(todoId);
 
+  /// 시간 기록이 **끝 시각까지 저장된 직후**에 부른다 — 채점표 첫 지표
+  /// "7일 중 기록한 날 수"의 재료 (#60).
+  /// 자정을 넘겨 DB에는 두 줄로 나뉘어도 사용자가 한 일은 한 번이라 이벤트는 1건이고,
+  /// 분은 나뉘기 전의 길이다([end]에는 자르기 전의 끝 시각을 넘긴다).
+  /// 기존 기록 수정·삭제는 새 기록이 아니라서 세지 않는다.
+  void _trackTimeRecorded(TimeRecordSource source, String? start, String end) {
+    unawaited(AnalyticsService.timeRecorded(
+      source: source,
+      minutes: recordedMinutes(start, end),
+    ));
+  }
+
   Future<void> _startTimer(Todo todo) async {
     final todoId = todo.id;
     if (todoId == null || _isRunning(todoId)) return;
@@ -612,6 +625,8 @@ class _TodoScreenState extends State<TodoScreen> {
       }
       return;
     }
+    // 저장은 끝났으니 화면이 사라졌어도(!mounted) 센다 — 그래서 아래 mounted 확인보다 먼저.
+    _trackTimeRecorded(TimeRecordSource.timer, started, e);
     if (!mounted) return;
     _timerBusy.remove(todoId);
     _timerStartTimes.remove(todoId);
@@ -1030,6 +1045,7 @@ class _TodoScreenState extends State<TodoScreen> {
     if (splitNeeded) {
       await _splitAtMidnight(
           todo: todo, recordId: record.id!, endHHMM: e!);
+      _trackTimeRecorded(TimeRecordSource.manual, s, e);
       if (!mounted) return;
       setState(() => _timeRecords
           .putIfAbsent(todo.id!, () => [])
@@ -1040,7 +1056,10 @@ class _TodoScreenState extends State<TodoScreen> {
     if (e != null) {
       await SupabaseService.finishTimeRecord(record.id!, e);
       record = record.copyWith(endTime: e);
+      _trackTimeRecorded(TimeRecordSource.manual, s, e);
     }
+    // 끝 시각 없이 추가한 건 여기서 세지 않는다 — 아래에서 진행 중 타이머가 되고,
+    // ⏹로 멈출 때 _stopTimer가 센다(그때는 source가 timer로 잡힌다).
     if (!mounted) return;
     setState(() {
       _timeRecords.putIfAbsent(todo.id!, () => []).add(record);
