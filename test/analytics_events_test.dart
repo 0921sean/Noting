@@ -4,11 +4,12 @@
 // 바뀌면 그날부터 숫자가 끊긴다. 여기 적힌 문자열이 PostHog에서 보는 이름 그대로다.
 //
 // todo_screen.dart가 이 함수들을 "언제" 부르는지는 여기서 못 본다 — TodoScreen은 Supabase
-// 없이는 뜨지 않는다.
+// 없이는 뜨지 않는다. 플래너 쪽 연결은 planner_share_tracking_test.dart가 본다.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:noting/services/analytics_service.dart';
 import 'package:noting/utils/recorded_minutes.dart';
+import 'package:share_plus/share_plus.dart';
 
 void main() {
   group('recordedMinutes — 시간 기록 한 건의 길이', () {
@@ -95,6 +96,33 @@ void main() {
     test('source 값은 timer / manual 둘뿐이다', () {
       // PostHog에서 이 문자열로 거른다. enum 이름을 바꾸면 여기서 걸린다.
       expect(TimeRecordSource.values.map((s) => s.name), ['timer', 'manual']);
+    });
+
+    test('공유 결과 → 이벤트 이름: 성공일 때만 planner_shared', () {
+      expect(AnalyticsService.plannerShareEvent(ShareResultStatus.success),
+          'planner_shared');
+      expect(AnalyticsService.plannerShareEvent(ShareResultStatus.dismissed),
+          'planner_share_dismissed');
+      expect(AnalyticsService.plannerShareEvent(ShareResultStatus.unavailable),
+          'planner_share_unknown');
+      // share_plus가 결과 종류를 늘려도 성공 아닌 것이 planner_shared로 새지 않는지.
+      for (final status in ShareResultStatus.values) {
+        if (status == ShareResultStatus.success) continue;
+        expect(AnalyticsService.plannerShareEvent(status),
+            isNot('planner_shared'),
+            reason: '$status');
+      }
+    });
+
+    test('plannerShareResult는 결과마다 이벤트 하나를 속성 없이 보낸다', () async {
+      await AnalyticsService.plannerShareResult(ShareResultStatus.success);
+      await AnalyticsService.plannerShareResult(ShareResultStatus.dismissed);
+      await AnalyticsService.plannerShareResult(ShareResultStatus.unavailable);
+      expect(sent, [
+        ['planner_shared', <String, Object>{}],
+        ['planner_share_dismissed', <String, Object>{}],
+        ['planner_share_unknown', <String, Object>{}],
+      ]);
     });
 
     test('가로채는 구멍을 비우면 아무것도 받지 않는다', () async {

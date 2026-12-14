@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:share_plus/share_plus.dart' show ShareResultStatus;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config.dart';
 
@@ -136,7 +137,28 @@ class AnalyticsService {
       _send('app_open', props: {'source': source});
   static Future<void> noteCreated() => _send('note_created');
   static Future<void> todoCreated() => _send('todo_created');
-  static Future<void> plannerShared() => _send('planner_shared');
+
+  /// 공유 창이 닫힌 뒤, 그 결과에 맞는 이벤트를 보낸다 (#60).
+  ///
+  /// ⚠️ `planner_shared`의 뜻이 이 변경부터 달라진다. 전에는 공유 창을 띄우기만 해도
+  /// (닫아도) 찍혔다. **이 변경이 들어간 빌드 앞뒤의 숫자를 이어서 보면 안 된다.**
+  static Future<void> plannerShareResult(ShareResultStatus status) =>
+      _send(plannerShareEvent(status));
+
+  /// 공유 창 결과 → 이벤트 이름.
+  ///  - success: 공유 창에서 앱을 **골랐다**. 그 앱 안에서 실제로 올렸는지는 OS가 알려 주지
+  ///    않는다 — "스토리에 올린 수"가 아니라 그 상한이다.
+  ///  - dismissed: 아무것도 고르지 않고 창을 닫았다.
+  ///  - unavailable: 결과를 알 수 없다. 공유로 세지 않고, 닫음으로도 세지 않는다.
+  ///    안드로이드에서 이 값은 앞선 공유가 끝나기 전에 또 공유하거나 화면(Activity) 없이
+  ///    공유할 때만 나온다(share_plus 10.1.4 소스). 플래너 화면은 둘 다 해당하지 않아
+  ///    평소엔 안 찍힌다 — 찍히면 계측이 깨진 기기가 있다는 신호라 버리지 않고 따로 남긴다.
+  static String plannerShareEvent(ShareResultStatus status) =>
+      switch (status) {
+        ShareResultStatus.success => 'planner_shared',
+        ShareResultStatus.dismissed => 'planner_share_dismissed',
+        ShareResultStatus.unavailable => 'planner_share_unknown',
+      };
 
   // ── 채점표 (docs/PRODUCT_DIRECTION.md 6.1절) ────────────────────────────
   /// 시간 기록 한 건이 **끝 시각까지 저장됐을 때** (#60). 채점표 첫 지표
