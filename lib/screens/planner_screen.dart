@@ -123,29 +123,10 @@ class _PlannerScreenState extends State<PlannerScreen> {
             height: 667, // 고정 9:16 사이즈 — FittedBox가 화면에 맞게 스케일
             child: RepaintBoundary(
               key: _plannerKey,
-              child: Stack(
-                children: [
-                  Container(
-                    color: Colors.white,
-                    padding: const EdgeInsets.fromLTRB(28, 35, 28, 52),
-                    child: _buildCard(),
-                  ),
-                  // 공유 이미지를 본 사람이 앱을 찾을 수 있게 — 카드 위 흰 여백 오른쪽에 연하게 (#57)
-                  const Positioned(
-                    top: 13,
-                    right: 32,
-                    child: Text(
-                      kShareWordmark,
-                      style: TextStyle(
-                        fontFamily: 'Samanco',
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0x736B6A85),
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                  ),
-                ],
+              child: Container(
+                color: Colors.white,
+                padding: const EdgeInsets.fromLTRB(28, 35, 28, 52),
+                child: _buildCard(),
               ),
             ),
           ),
@@ -259,16 +240,34 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final mm = widget.date.month.toString().padLeft(2, '0');
     final dd = widget.date.day.toString().padLeft(2, '0');
     return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Text(
-        '$wd $mm.$dd.',
-        style: const TextStyle(
-          fontFamily: 'Samanco',
-          fontSize: 19,
-          fontWeight: FontWeight.w700,
-          color: Color(0xFF1A1A2E),
-          letterSpacing: -0.3,
-        ),
+      padding: const EdgeInsets.only(left: 4, right: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(
+            '$wd $mm.$dd.',
+            style: const TextStyle(
+              fontFamily: 'Samanco',
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF1A1A2E),
+              letterSpacing: -0.3,
+            ),
+          ),
+          const Spacer(),
+          // 공유 이미지를 본 사람이 앱을 찾을 수 있게 — 보라 카드 안 날짜 줄 오른쪽에 연하게 (#57)
+          const Text(
+            kShareWordmark,
+            style: TextStyle(
+              fontFamily: 'Samanco',
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Color(0x806B6A85),
+              letterSpacing: 0.2,
+            ),
+          ),
+        ],
       ),
     );
   }

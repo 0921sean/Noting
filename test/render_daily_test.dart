@@ -166,12 +166,12 @@ void main() {
       final boundary =
           findPlannerBoundary(tester.element(find.byType(MaterialApp)));
       final content = measureContent(boundary);
-      // 플래너의 여백에서 나오는 값: 왼쪽 28+22, 아래 667-52-55.
-      // 위·오른쪽은 오른쪽 위 앱 이름(#57, top 13 · right 32 → 375-32)이 정한다.
+      // 플래너의 여백에서 나오는 값: 왼쪽 28+22, 위 35+17, 오른쪽 375-28-22, 아래 667-52-55.
+      // (#57 앱 이름은 보라 카드 안 날짜 줄 오른쪽이라 테두리를 바꾸지 않는다.)
       // 이 숫자가 달라지면 플래너 배치가 바뀐 것이다(출력 불변 규칙 — 의도한 변경인지 볼 것).
       expect(content.left, moreOrLessEquals(50, epsilon: 0.01));
-      expect(content.top, moreOrLessEquals(13, epsilon: 0.01));
-      expect(content.right, moreOrLessEquals(343, epsilon: 0.01));
+      expect(content.top, moreOrLessEquals(52, epsilon: 0.01));
+      expect(content.right, moreOrLessEquals(325, epsilon: 0.01));
       expect(content.bottom, moreOrLessEquals(560, epsilon: 0.01));
     });
 
