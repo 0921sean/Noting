@@ -69,8 +69,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
           '${dir.path}/planner_${widget.date.year}$mm$dd.png';
       await File(filePath).writeAsBytes(bytes.buffer.asUint8List());
 
-      await Share.shareXFiles([XFile(filePath)]);
-      AnalyticsService.plannerShared();
+      // 공유 창을 닫기만 해도 planner_shared가 찍히던 것을 결과로 가른다 (#60)
+      final result = await Share.shareXFiles([XFile(filePath)]);
+      AnalyticsService.plannerShareResult(result.status);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

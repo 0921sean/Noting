@@ -26,6 +26,10 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
+  # 테스트에서 공유 창과 임시 폴더를 가짜로 갈아 끼우는 데만 쓴다 (test/planner_share_tracking_test.dart).
+  # 둘 다 share_plus · path_provider가 이미 끌어오던 것이라 버전은 그대로다.
+  share_plus_platform_interface: ^5.0.2
+  path_provider_platform_interface: ^2.1.3
 
 flutter:
   uses-material-design: true
