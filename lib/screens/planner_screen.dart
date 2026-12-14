@@ -13,6 +13,9 @@ import '../utils/planner_colors.dart';
 
 const _kBg = Color(0xFFF0EFF8);
 
+/// 공유 이미지 오른쪽 위에 연하게 들어가는 앱 이름 (#57).
+const kShareWordmark = 'Noting';
+
 class PlannerScreen extends StatefulWidget {
   final DateTime date;
   final List<Todo> todos;
@@ -120,10 +123,29 @@ class _PlannerScreenState extends State<PlannerScreen> {
             height: 667, // 고정 9:16 사이즈 — FittedBox가 화면에 맞게 스케일
             child: RepaintBoundary(
               key: _plannerKey,
-              child: Container(
-                color: Colors.white,
-                padding: const EdgeInsets.fromLTRB(28, 35, 28, 52),
-                child: _buildCard(),
+              child: Stack(
+                children: [
+                  Container(
+                    color: Colors.white,
+                    padding: const EdgeInsets.fromLTRB(28, 35, 28, 52),
+                    child: _buildCard(),
+                  ),
+                  // 공유 이미지를 본 사람이 앱을 찾을 수 있게 — 카드 위 흰 여백 오른쪽에 연하게 (#57)
+                  const Positioned(
+                    top: 13,
+                    right: 32,
+                    child: Text(
+                      kShareWordmark,
+                      style: TextStyle(
+                        fontFamily: 'Samanco',
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0x736B6A85),
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

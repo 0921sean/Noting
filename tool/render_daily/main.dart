@@ -115,7 +115,8 @@ Future<void> _run() async {
     );
     await save(
       '${stem}_story_framed.png',
-      await _compose(image, layout.image, wordmark: layout),
+      // 앱 이름은 이제 플래너 그림 오른쪽 위에 들어간다(#57) — 아래 중앙에 또 쓰지 않는다.
+      await _compose(image, layout.image),
     );
   }
 
