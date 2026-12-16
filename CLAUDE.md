@@ -141,6 +141,7 @@ lib/
 │   ├── home_screen.dart      # 메모 탭 + 모드 토글 + 회상 카드
 │   ├── todo_screen.dart      # 투두 탭 + 주간 캘린더 + 타이머
 │   ├── todo_import_menu.dart # 가져오기 메뉴(밀린 할 일 / 지난주 같은 요일) + 빈 날 버튼
+│   ├── one_line_input_screen.dart # 한 줄 입력 시험판(#65) — 문장 → 미리보기 → 확인 뒤 저장. kOneLineInputEnabled(기본 꺼짐) 뒤
 │   ├── planner_screen.dart   # 9:16 색깔 시간표, share_plus 공유
 │   ├── settings_screen.dart  # 알림 시간/계정 삭제/로그아웃/사용법
 │   ├── onboarding_screen.dart # 2페이지 컨셉 소개
@@ -155,6 +156,9 @@ lib/
 │   ├── coach_mark.dart       # showcaseview 헬퍼 (Builder 감싸기 주의)
 │   ├── tour.dart             # 설정→사용법에서 코치마크 재트리거용 글로벌
 │   ├── weekly_template.dart  # 지난주 같은 요일 복사 로직 (순수 함수 — 테스트 있음)
+│   ├── one_line_parser.dart  # 한 줄 문장 → 이름 + 시각. 기기 안 규칙만(import 없음), 오전/오후를 추측하지 않는다
+│   ├── one_line_plan.dart    # 겹침 정리(짧은 쪽이 긴 쪽을 자른다) + 저장 계획
+│   ├── one_line_save.dart    # 위 계획을 저장 (같은 이름 할 일에 붙임, 시간 기록은 한 번에 insert)
 │   └── planner_colors.dart
 └── models/                   # Note/Todo/TimeRecord/NoteGroup
 
@@ -168,6 +172,7 @@ docs/OPENCLAW_WRITE_PATH.md   # 외부 비서 읽기/쓰기 경로 (openclaw 스
 scripts/render_daily.sh       # 하루 플래너 공유 이미지를 폰 없이 뽑기 (PNG + 스토리용 JPEG)
 tool/render_daily/            # 위 스크립트의 본체 — PlannerScreen을 그대로 띄워 찍는다 (앱에는 안 들어감)
 docs/RENDER_DAILY.md          # 위 도구 설명서 (왜 flutter test가 아닌지, 확인한 것·못 한 것)
+scripts/capture_one_line.sh   # 한 줄 입력 화면을 폰 없이 찍기 (같은 방법, 본체는 tool/one_line_capture/) → docs/one_line_input/
 ```
 
 ## "지금 뭐부터 하지" 가이드
