@@ -9,3 +9,14 @@ library;
 /// 기존 사용자의 메모가 DB에 살아 있고, 이 값을 true로 되돌리면 즉시 복귀한다.
 /// (CLAUDE.md 불변 제약: "메모 데이터·랜덤 회상 로직은 삭제 금지(강등만)")
 const bool kMemoEnabled = false;
+
+/// 한 줄 입력 시험판(#65) — "8시~7시반 근무, 12~1시 헬스"처럼 적으면 할 일과 시간 기록으로
+/// 풀어 미리보기에 보여 주고, 확인한 뒤에 저장한다.
+///
+/// **기본 false.** 꺼져 있으면 투두 화면에 들어가는 길 자체가 없다 — 이 값을 넘기지 않고
+/// 만든 빌드(릴리스, `build_release.sh`, 5.3.3+19 비공개 테스트)는 전과 똑같이 동작한다.
+/// 사용자에게 켜는 건 별도 승인 사항이다(CONVENTION.md 3절).
+///
+/// 코드를 고치지 않고 시험해 보려고 빌드 인자로 받는다:
+///   flutter run --dart-define=NOTING_ONE_LINE_INPUT=true
+const bool kOneLineInputEnabled = bool.fromEnvironment('NOTING_ONE_LINE_INPUT');

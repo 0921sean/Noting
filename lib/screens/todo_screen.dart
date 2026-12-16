@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:showcaseview/showcaseview.dart';
+import '../feature_flags.dart';
 import '../services/analytics_service.dart';
 import '../services/supabase_service.dart';
 import '../models/todo.dart';
@@ -10,9 +11,11 @@ import '../models/time_record.dart';
 import '../services/notification_service.dart';
 import '../utils/planner_colors.dart';
 import '../utils/coach_mark.dart';
+import '../utils/one_line_save.dart';
 import '../utils/recorded_minutes.dart';
 import '../utils/tour.dart';
 import '../utils/weekly_template.dart';
+import 'one_line_input_screen.dart';
 import 'planner_screen.dart';
 import 'todo_import_menu.dart';
 
@@ -883,6 +886,60 @@ class _TodoScreenState extends State<TodoScreen> {
     }
   }
 
+  // ─── 한 줄 입력 시험판 (#65) ─────────────────────────────────────────────────
+  // kOneLineInputEnabled가 켜져 있을 때만 화면에 진입 줄이 생긴다(build 참조).
+  // 문장을 풀고 확인받는 일은 전부 OneLineInputScreen 안에서 끝나고, 여기서는
+  // 저장된 결과를 목록에 반영만 한다. 타이머·직접 입력 경로는 건드리지 않는다.
+  Future<void> _openOneLineInput() async {
+    // 화면이 떠 있는 동안에도 "어느 날짜에 넣는가"는 연 시점의 날짜로 고정한다.
+    final targetKey = _selKey;
+    final date = _selectedDate;
+    final result = await Navigator.of(context).push<OneLineSaveResult>(
+      MaterialPageRoute(
+        builder: (_) => OneLineInputScreen(
+          date: date,
+          existingTodos: List.of(_byDate[targetKey] ?? const <Todo>[]),
+          existingRecords: {
+            for (final e in _timeRecords.entries) e.key: List.of(e.value),
+          },
+          // 위 둘은 이 날짜를 고른 시점의 값이다. 미리보기의 겹침 판정은 지금 서버에
+          // 있는 기록으로 해야 해서(외부 비서도 같은 날짜에 기록을 넣는다) 새로 읽는다.
+          refreshExisting: () async {
+            final (todos, records) = await (
+              SupabaseService.readTodosForDate(targetKey),
+              SupabaseService.readTimeRecordsForDate(targetKey),
+            ).wait;
+            return (todos: todos, records: records);
+          },
+          onSave: (plan) => saveOneLinePlan(
+            plan: plan,
+            dateKey: targetKey,
+            readTodosForDate: SupabaseService.readTodosForDate,
+            createTodosBatch: SupabaseService.createTodosBatch,
+            createTimeRecords: SupabaseService.createTimeRecordsBatch,
+          ),
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      // 새로 만든 것만 더한다 — 이름이 같아 시간만 붙인 할 일은 이미 목록에 있다.
+      final list = _byDate.putIfAbsent(targetKey, () => []);
+      for (final t in result.todos) {
+        if (!list.any((x) => x.id == t.id)) list.add(t);
+      }
+    });
+    _refreshNudge(dateKey: targetKey);
+    // 시간 기록은 서버에서 다시 읽는다. 저장 전 값이 캐시에 남아 있으면 그게 먼저 보인다.
+    _recordsByDate.remove(targetKey);
+    if (_selKey == targetKey) unawaited(_loadTimeRecordsForDate(targetKey));
+    if (result.recordCount > 0) {
+      _showSnack('시간 기록 ${result.recordCount}개를 저장했어요');
+    } else if (result.createdCount > 0) {
+      _showSnack('할 일 ${result.createdCount}개를 추가했어요');
+    }
+  }
+
   // 시간 기록 목록 바텀시트 (기록 확인 + 개별 삭제)
   Future<void> _showTimeRecords(Todo todo) async {
     if (todo.id == null) return;
@@ -1244,6 +1301,9 @@ class _TodoScreenState extends State<TodoScreen> {
             const Expanded(child: Center(child: CircularProgressIndicator()))
           else
             Expanded(child: _buildTodoList()),
+          // 한 줄 입력 시험판(#65) — 플래그가 꺼져 있으면 이 줄은 화면에 없다.
+          if (kOneLineInputEnabled && !_loading)
+            OneLineEntryBar(onTap: () => unawaited(_openOneLineInput())),
           _buildAddBar(),
         ],
       ),
