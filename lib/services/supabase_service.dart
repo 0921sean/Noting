@@ -299,6 +299,26 @@ class SupabaseService {
     return TimeRecord.fromMap(row);
   }
 
+  /// 끝 시각까지 정해진 시간 기록 여러 건을 **한 번의 insert**로 넣는다 (한 줄 입력 #65).
+  ///
+  /// createTimeRecord → finishTimeRecord를 건마다 부르면 왕복이 2N회이고, 중간에 끊기면
+  /// 끝 시각이 없는 기록이 남는다 — 앱은 그걸 "진행 중인 타이머"로 읽는다. 한 요청이면
+  /// 전부 들어가거나 전부 안 들어간다.
+  static Future<List<TimeRecord>> createTimeRecordsBatch(
+      List<({int todoId, String start, String end})> rows) async {
+    if (rows.isEmpty) return [];
+    final inserted = await _db.from('noting_time_records').insert([
+      for (final r in rows)
+        {
+          'user_id': _uid,
+          'todo_id': r.todoId,
+          'start_time': r.start,
+          'end_time': r.end,
+        },
+    ]).select();
+    return inserted.map(TimeRecord.fromMap).toList();
+  }
+
   static Future<void> finishTimeRecord(int id, String endTime) async {
     await _db
         .from('noting_time_records')
