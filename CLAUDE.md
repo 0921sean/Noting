@@ -143,7 +143,7 @@ lib/
 │   ├── todo_import_menu.dart # 가져오기 메뉴(밀린 할 일 / 지난주 같은 요일) + 빈 날 버튼
 │   ├── one_line_input_screen.dart # 한 줄 입력 시험판(#65) — 문장 → 미리보기 → 확인 뒤 저장. kOneLineInputEnabled(기본 꺼짐) 뒤
 │   ├── planner_screen.dart   # 9:16 색깔 시간표, share_plus 공유
-│   ├── settings_screen.dart  # 알림 시간/계정 삭제/로그아웃/사용법
+│   ├── settings_screen.dart  # 알림 시간/계정 삭제/로그아웃/사용법/개인정보(방침 링크 · 사용 통계 보내기 스위치)
 │   ├── onboarding_screen.dart # 2페이지 컨셉 소개
 │   └── category_detail_screen.dart
 ├── services/
@@ -151,7 +151,7 @@ lib/
 │   ├── category_service.dart # 카테고리 (클라우드, 마이그레이션 포함)
 │   ├── classifier_service.dart # Anthropic 호출 (Edge Function 거침)
 │   ├── notification_service.dart # 4종 알림 + payload→source 매핑
-│   └── analytics_service.dart # PostHog HTTP 직접 호출
+│   └── analytics_service.dart # PostHog HTTP 직접 호출 — 나가는 길은 _send 하나, 설정에서 끄면 그 첫 줄에서 전부 막힌다
 ├── utils/
 │   ├── coach_mark.dart       # showcaseview 헬퍼 (Builder 감싸기 주의)
 │   ├── tour.dart             # 설정→사용법에서 코치마크 재트리거용 글로벌

@@ -1,14 +1,20 @@
 import 'dart:async' show unawaited;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/analytics_service.dart';
 import '../services/category_service.dart';
 import '../services/notification_service.dart';
 import '../feature_flags.dart';
 import '../utils/tour.dart';
 import 'auth_screen.dart';
+
+/// 게시된 개인정보처리방침 (#67). 레포 `0921sean/noting-legal`의 GitHub Pages 주소이고,
+/// Play Console에 적는 주소와 같아야 한다. 방침 내용은 그 레포에서 고친다 — 여기는 주소만 안다.
+const kPrivacyPolicyUrl = 'https://0921sean.github.io/noting-legal/';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -22,6 +28,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   int _minute = 0;
   bool _loading = true;
   bool _signingOut = false; // 로그아웃 진행 중 — 연타로 겹쳐 실행되는 것 방지
+  // main()이 AnalyticsService.initialize()를 기다린 뒤 앱을 띄우므로 여기서는 저장된 값이다.
+  bool _usageStats = AnalyticsService.usageStatsEnabled;
 
   String get _userEmail =>
       Supabase.instance.client.auth.currentUser?.email ?? '';
@@ -66,6 +74,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         duration: const Duration(seconds: 2),
+      ));
+    }
+  }
+
+  // ─── 개인정보 ─────────────────────────────────────────────────────────────
+  // 앱 안 웹뷰가 아니라 기기 브라우저로 연다 — 주소가 보여야 어디 문서인지 알 수 있다.
+  Future<void> _openPrivacyPolicy() async {
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
+    try {
+      opened = await launchUrl(Uri.parse(kPrivacyPolicyUrl),
+          mode: LaunchMode.externalApplication);
+    } catch (_) {
+      // 열 앱이 없으면 안드로이드 구현은 false가 아니라 예외를 던진다. 아래 안내로 간다.
+    }
+    if (opened || !mounted) return;
+    // 못 열었다고만 하면 방침을 읽을 길이 없다 — 주소를 보여 주고 복사할 수 있게 한다.
+    messenger.showSnackBar(SnackBar(
+      content: const Text('브라우저를 열지 못했어요\n$kPrivacyPolicyUrl'),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      duration: const Duration(seconds: 6),
+      action: SnackBarAction(
+        label: '주소 복사',
+        onPressed: () => unawaited(
+            Clipboard.setData(const ClipboardData(text: kPrivacyPolicyUrl))),
+      ),
+    ));
+  }
+
+  // 끄고 켠 사실은 어디에도 보내지 않는다 — AnalyticsService.setUsageStatsEnabled 참조.
+  Future<void> _setUsageStats(bool value) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _usageStats = value);
+    try {
+      await AnalyticsService.setUsageStatsEnabled(value);
+    } catch (_) {
+      // 저장이 안 됐는데 스위치만 바뀌어 있으면, 꺼 둔 줄 알았던 통계가 다음 실행에 다시 나간다.
+      if (!mounted) return;
+      setState(() => _usageStats = AnalyticsService.usageStatsEnabled);
+      messenger.showSnackBar(SnackBar(
+        content: const Text('설정을 저장하지 못했어요. 다시 시도해주세요'),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ));
     }
   }
@@ -433,6 +485,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 28),
+
+                  // ── 개인정보 (#67) ────────────────────────────────────────
+                  const _SectionLabel(label: '개인정보'),
+                  const SizedBox(height: 8),
+                  _WarmCard(
+                    children: [
+                      _WarmTile(
+                        icon: Icons.shield_outlined,
+                        title: '개인정보처리방침',
+                        subtitle: '브라우저에서 열려요',
+                        onTap: _openPrivacyPolicy,
+                      ),
+                      Divider(
+                          height: 1,
+                          thickness: 0.5,
+                          color: Theme.of(context).dividerColor),
+                      _WarmSwitchTile(
+                        icon: Icons.bar_chart_outlined,
+                        title: '사용 통계 보내기',
+                        subtitle: _usageStats
+                            ? '어떤 기능을 썼는지 보내요. 할 일 내용은 보내지 않아요'
+                            : '보내지 않고 있어요',
+                        value: _usageStats,
+                        onChanged: _setUsageStats,
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 32),
                 ],
               ),
@@ -540,4 +620,66 @@ class _WarmTile extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// 켜고 끄는 줄. 생김새는 [_WarmTile]과 같고 오른쪽에 스위치가 있다.
+class _WarmSwitchTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _WarmSwitchTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    // 화면 낭독기가 제목·설명·켜짐 상태를 한 항목으로 읽도록 묶는다.
+    return MergeSemantics(
+      child: InkWell(
+        // 스위치만이 아니라 줄 어디를 눌러도 바뀐다.
+        onTap: () => onChanged(!value),
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(children: [
+            Icon(icon, size: 20, color: cs.primary.withValues(alpha: 0.7)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: cs.onSurface,
+                        )),
+                    const SizedBox(height: 2),
+                    Text(subtitle,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurface.withValues(alpha: 0.45),
+                        )),
+                  ]),
+            ),
+            const SizedBox(width: 8),
+            Switch(
+              value: value,
+              onChanged: onChanged,
+              // 줄 전체가 누르는 곳이라, 스위치가 제 몫의 여백(48)을 잡아 줄을 키우지 않게 한다.
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 }

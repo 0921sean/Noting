@@ -9,6 +9,8 @@
 //  - 익명 UUID는 SharedPreferences에 저장 — 앱 재설치 전까지 유지.
 //  - 로그인 시 identify로 익명 ID를 user UUID에 alias (PostHog의 $identify).
 //  - 모든 호출 fire-and-forget. 네트워크 실패해도 앱 정상 작동.
+//  - 설정의 '사용 통계 보내기'를 끄면 아무것도 나가지 않는다 — 나가는 길은 [_send] 하나고,
+//    그 첫 줄이 문이다(#67).
 
 import 'dart:async';
 import 'dart:convert';
@@ -32,8 +34,36 @@ enum TimeRecordSource {
 class AnalyticsService {
   static const _kAnonIdKey = 'analytics_anon_id';
   static const _kUserIdKey = 'analytics_user_id';
+  // ⚠️ 이 이름을 바꾸면 이미 꺼 둔 사람의 설정이 조용히 '켬'으로 돌아간다.
+  static const _kUsageStatsKey = 'analytics_usage_stats_enabled';
   static bool _enabled = false;
   static String? _distinctId; // 현재 활성 ID (user UUID 또는 anon)
+
+  /// 설정의 '사용 통계 보내기' (#67). 저장된 값이 없으면 켬 — 기기에만 저장한다.
+  /// [_enabled]와는 다른 것이다: 저쪽은 "보낼 곳(키)이 있는가", 이쪽은 "사용자가 허락했는가".
+  static bool _usageStatsEnabled = true;
+
+  /// 설정 화면이 스위치를 그릴 때 읽는다. [initialize]가 끝난 뒤의 값이 저장된 값이다.
+  static bool get usageStatsEnabled => _usageStatsEnabled;
+
+  /// 설정 화면의 스위치가 부른다.
+  ///
+  /// **끄고 켠 사실은 이벤트로 보내지 않는다** — 끄는 순간의 "마지막 한 건"도 없다.
+  /// 저장에 실패하면 원래 값으로 되돌리고 던진다: 화면은 꺼졌다고 보여 주는데 다음 실행에
+  /// 다시 켜져 있는 일이 없게, 부르는 쪽이 실패를 알아야 한다.
+  static Future<void> setUsageStatsEnabled(bool enabled) async {
+    final before = _usageStatsEnabled;
+    // 메모리 값부터 바꾼다 — 저장을 기다리는 사이에 생긴 이벤트도 새 설정을 따른다.
+    _usageStatsEnabled = enabled;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = await prefs.setBool(_kUsageStatsKey, enabled);
+      if (!saved) throw StateError('사용 통계 설정을 저장하지 못했다');
+    } catch (_) {
+      _usageStatsEnabled = before;
+      rethrow;
+    }
+  }
 
   /// 테스트 전용 — 전송하는 대신 (이벤트 이름, 속성)을 받아 본다.
   /// CI의 config 더미는 PostHog 키가 비어 있어 [_enabled]가 꺼진다. 이 구멍이 없으면
@@ -43,9 +73,12 @@ class AnalyticsService {
 
   /// main.dart에서 호출. 익명 ID 로드/생성 + 저장된 user ID 복원.
   static Future<void> initialize() async {
+    // 사용자 설정은 키가 없는 빌드에서도 읽는다(설정 화면이 보여 준다). 그리고 [_enabled]를
+    // 켜기 **전에** 읽는다 — 읽는 동안 들어온 호출이 기본값(켬)으로 나가는 틈을 두지 않는다.
+    final prefs = await SharedPreferences.getInstance();
+    _usageStatsEnabled = prefs.getBool(_kUsageStatsKey) ?? true;
     if (kPostHogApiKey.isEmpty) return;
     _enabled = true;
-    final prefs = await SharedPreferences.getInstance();
     final userId = prefs.getString(_kUserIdKey);
     if (userId != null) {
       _distinctId = userId;
@@ -60,8 +93,14 @@ class AnalyticsService {
   }
 
   /// 로그인/가입 성공 시 호출. PostHog의 $identify로 익명→user 매핑.
+  ///
+  /// '사용 통계 보내기'가 꺼져 있으면 ID는 기기에만 적어 두고 `$identify`는 나가지 않는다
+  /// ([_send]의 문). 꺼진 동안 로그인한 사람이 나중에 다시 켜면 그때부터의 이벤트는 계정 ID로
+  /// 나가지만, 익명 ID와 잇는 `$identify`는 뒤늦게 보내지 않는다.
   static Future<void> identify(String userId) async {
-    if (!_enabled) return;
+    // 키가 없으면 할 일이 없다. 다만 테스트가 받아 보는 중이면 계속 간다 — 그래야 키 없는
+    // CI에서도 "켜져 있으면 $identify가 나가고, 꺼져 있으면 안 나간다"를 둘 다 볼 수 있다.
+    if (!_enabled && debugSink == null) return;
     final prefs = await SharedPreferences.getInstance();
     final prevAnon = prefs.getString(_kAnonIdKey);
     await prefs.setString(_kUserIdKey, userId);
@@ -88,6 +127,11 @@ class AnalyticsService {
 
   static Future<void> _send(String event,
       {Map<String, Object>? props, Map<String, Object>? extra}) async {
+    // ── 문 (#67) ── 사용자가 '사용 통계 보내기'를 껐으면 여기서 끝난다.
+    // PostHog로 나가는 길은 이 함수 하나뿐이라($identify도 여기를 지난다) 이 한 줄이 전부를 막는다.
+    // 테스트용 debugSink보다도 앞에 둔다 — 테스트가 보는 것과 실제 전송이 같은 문을 지나야
+    // 테스트의 "0건"이 실제 전송에도 성립한다.
+    if (!_usageStatsEnabled) return;
     final sink = debugSink;
     if (sink != null) {
       sink(event, {...?props});
