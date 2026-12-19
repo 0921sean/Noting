@@ -173,6 +173,7 @@ scripts/render_daily.sh       # 하루 플래너 공유 이미지를 폰 없이 
 tool/render_daily/            # 위 스크립트의 본체 — PlannerScreen을 그대로 띄워 찍는다 (앱에는 안 들어감)
 docs/RENDER_DAILY.md          # 위 도구 설명서 (왜 flutter test가 아닌지, 확인한 것·못 한 것)
 scripts/capture_one_line.sh   # 한 줄 입력 화면을 폰 없이 찍기 (같은 방법, 본체는 tool/one_line_capture/) → docs/one_line_input/
+docs/legal/                   # 이용약관 초안 · 방침 수정안 · 대조표(주장 ↔ 근거). 게시 전 초안이다 — 게시본은 레포 noting-legal(결재 대상)
 ```
 
 ## "지금 뭐부터 하지" 가이드
