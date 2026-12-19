@@ -168,6 +168,18 @@ class NotingApp extends StatelessWidget {
   }
 }
 
+/// 알림 허용 안내 창의 본문 (#74). **문장 하나가 실제로 보내는 알림 하나다** — 순서대로
+/// 진행 중 타이머 배너(`showActiveTimers`), 할 일 nudge(`scheduleNudge`),
+/// 자정 플래너 알림(`scheduleMidnightPlannerReminder`).
+///
+/// 메모 회상 알림은 `kMemoEnabled = false`라 예약되지 않아서 적지 않는다 — 전에는 그것만
+/// 말하고 있었다. 알림 종류나 조건(90분 · 9시~22시 · 자정)을 바꾸면 이 문구도 같이 고친다.
+/// 어긋나면 `test/notification_permission_copy_test.dart`가 잡는다.
+const kNotificationPermissionBody =
+    '▶로 시간을 재는 동안엔 진행 중인 할 일을 알림창에 띄워둘게.\n'
+    '오늘 할 일이 남았는데 재고 있지 않으면 90분쯤 뒤에 한 번 물어볼게 (9시~22시).\n'
+    '매일 자정 무렵엔 오늘의 플래너를 짜자고 알려줄게.';
+
 class _HomeWrapper extends StatefulWidget {
   final bool permissionAsked;
   final int? launchNoteId;
@@ -201,9 +213,7 @@ class _HomeWrapperState extends State<_HomeWrapper> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         title: const Text('알림 허용할게?'),
-        content: const Text(
-          '예전에 쓴 메모를 가끔 다시 보내줄게.\n매일 한 번, 너가 설정한 시간에.',
-        ),
+        content: const Text(kNotificationPermissionBody),
         actions: [
           TextButton(
             onPressed: () async {
