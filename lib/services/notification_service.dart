@@ -119,10 +119,15 @@ class NotificationService {
   // 예약된 메모 회상 알림만 전부 취소 (타이머/nudge/플래너 알림은 유지).
   // 메모 기능을 끈 뒤에도 **이전 버전에서 예약해둔 알림은 폰에 남아 있어서**
   // 그대로 두면 끈 뒤에도 회상 알림이 계속 뜬다. 그래서 따로 지운다.
+  //
+  // 범위는 scheduleReminders()가 예약하는 ID와 같아야 한다 — d * slots + s (d = 1..maxDays)라
+  // slots부터 (maxDays + 1) * slots 앞까지다(지금 값으로 3..62). 전에는 0부터 maxDays * slots
+  // 앞까지(0..59) 돌아서 마지막 날 세 건(60 · 61 · 62)이 안 지워졌다 (#76).
+  // 둘이 어긋나면 test/memo_reminder_cancel_range_test.dart가 깨진다.
   Future<void> cancelMemoReminders() async {
     const maxDays = 20;
     final slots = _dailyOffsets.length;
-    for (int i = 0; i < maxDays * slots; i++) {
+    for (int i = slots; i < (maxDays + 1) * slots; i++) {
       await _plugin.cancel(i);
     }
   }
@@ -140,10 +145,11 @@ class NotificationService {
       final hour = prefs.getInt('notif_hour') ?? 9;
       final minute = prefs.getInt('notif_minute') ?? 0;
 
-      // 메모 알림만 취소 (타이머/nudge는 유지). ID 범위 0..(maxDays*slots-1)
+      // 메모 알림만 취소 (타이머/nudge는 유지). ID 범위는 아래 예약과 같다 —
+      // slots..((maxDays+1)*slots-1), 지금 값으로 3..62 (#76)
       const maxDays = 20;
       final slots = _dailyOffsets.length; // 3
-      for (int i = 0; i < maxDays * slots; i++) {
+      for (int i = slots; i < (maxDays + 1) * slots; i++) {
         await _plugin.cancel(i);
       }
 
