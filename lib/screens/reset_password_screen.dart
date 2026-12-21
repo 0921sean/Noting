@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../utils/password_rule.dart';
 import 'home_screen.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
@@ -33,8 +34,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       setState(() => _error = '비밀번호가 일치하지 않아요');
       return;
     }
+    // 서버에 보내기 전에 미리 거르는 길이. 서버가 받는 길이(kPasswordMinLength)보다 느슨해서
+    // 6~7자는 여기를 지나 서버에서 거절된다 — 그때도 같은 문구가 뜬다(아래 catch).
+    // #83은 문구만 맞췄고 이 숫자는 그대로 뒀다. 바꾸면 test/password_copy_test.dart가 알려 준다.
     if (pw.length < 6) {
-      setState(() => _error = '비밀번호는 6자 이상이어야 해요');
+      setState(() => _error = kPasswordTooShortMessage);
       return;
     }
     setState(() { _loading = true; _error = null; });
@@ -55,7 +59,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         MaterialPageRoute(builder: (_) => const HomeScreen()),
       );
     } on AuthException catch (e) {
-      setState(() => _error = e.message);
+      // 서버의 길이 거절은 영어 문장("Password should be at least …")으로 온다.
+      setState(() => _error = isPasswordTooShortError(e.message)
+          ? kPasswordTooShortMessage
+          : e.message);
     } catch (_) {
       setState(() => _error = '오류가 발생했어요. 다시 시도해봐요.');
     } finally {
@@ -91,7 +98,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
                   labelText: '새 비밀번호',
-                  helperText: '6자 이상',
+                  helperText: kPasswordHelperText,
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12)),
                   contentPadding: const EdgeInsets.symmetric(

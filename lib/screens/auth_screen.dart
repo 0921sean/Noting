@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/analytics_service.dart';
+import '../utils/password_rule.dart';
 import 'home_screen.dart';
 import 'reset_password_screen.dart';
 
@@ -158,7 +159,7 @@ class _AuthScreenState extends State<AuthScreen> {
     if (msg.contains('Invalid login')) return '이메일 또는 비밀번호가 틀렸어요';
     if (msg.contains('already registered')) return '이미 가입된 이메일이에요. 로그인해봐요';
     if (msg.contains('not confirmed')) return '이메일 인증이 필요해요. 받은편지함을 확인해줘요';
-    if (msg.contains('Password should be')) return '비밀번호는 8자 이상이어야 해요';
+    if (isPasswordTooShortError(msg)) return kPasswordTooShortMessage;
     if (msg.contains('valid email')) return '올바른 이메일 형식이 아니에요';
     return msg;
   }
@@ -229,7 +230,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 onSubmitted: (_) => _submit(),
                 decoration: InputDecoration(
                   labelText: '비밀번호',
-                  helperText: _isLogin ? null : '8자 이상',
+                  helperText: _isLogin ? null : kPasswordHelperText,
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12)),
                   contentPadding: const EdgeInsets.symmetric(
