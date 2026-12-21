@@ -159,6 +159,7 @@ lib/
 │   ├── one_line_parser.dart  # 한 줄 문장 → 이름 + 시각. 기기 안 규칙만(import 없음), 오전/오후를 추측하지 않는다
 │   ├── one_line_plan.dart    # 겹침 정리(짧은 쪽이 긴 쪽을 자른다) + 저장 계획
 │   ├── one_line_save.dart    # 위 계획을 저장 (같은 이름 할 일에 붙임, 시간 기록은 한 번에 insert)
+│   ├── password_rule.dart    # 비밀번호 최소 길이(8 — Supabase 설정값의 기록) + 안내 문구. 가입 · 재설정 화면이 같이 쓴다
 │   └── planner_colors.dart
 └── models/                   # Note/Todo/TimeRecord/NoteGroup
 
