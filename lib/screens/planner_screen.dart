@@ -359,7 +359,6 @@ class _PlannerScreenState extends State<PlannerScreen> {
     Map<int, Color> colorMap,
     List<_TimeRange> ranges,
   ) {
-    final showHint = ranges.isEmpty && hours.contains(9);
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -372,7 +371,6 @@ class _PlannerScreenState extends State<PlannerScreen> {
             hours: hours,
             ranges: ranges,
             colorMap: colorMap,
-            showHint: showHint,
           ),
           size: Size.infinite,
         ),
@@ -394,13 +392,11 @@ class _GridPainter extends CustomPainter {
   final List<int> hours;
   final List<_TimeRange> ranges;
   final Map<int, Color> colorMap;
-  final bool showHint;
 
   const _GridPainter({
     required this.hours,
     required this.ranges,
     required this.colorMap,
-    this.showHint = false,
   });
 
   static String _label(int h) {
@@ -500,30 +496,10 @@ class _GridPainter extends CustomPainter {
         c = cEnd;
       }
     }
-
-    // 시간 기록이 없는 메인 그리드에 힌트 표시
-    if (showHint) {
-      final pb = ui.ParagraphBuilder(
-        ui.ParagraphStyle(textAlign: TextAlign.center, maxLines: 2),
-      )
-        ..pushStyle(ui.TextStyle(
-          color: const Color(0xFFCCCCDD),
-          fontSize: 9,
-          fontWeight: ui.FontWeight.w400,
-        ))
-        ..addText('▶ 탭하면\n시간 기록');
-      final para = pb.build()
-        ..layout(ui.ParagraphConstraints(width: gridW));
-      canvas.drawParagraph(
-        para,
-        Offset(labelW, size.height / 2 - 12),
-      );
-    }
   }
 
   @override
   bool shouldRepaint(_GridPainter old) =>
       old.hours.length != hours.length ||
-      old.ranges.length != ranges.length ||
-      old.showHint != showHint;
+      old.ranges.length != ranges.length;
 }

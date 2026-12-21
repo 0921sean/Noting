@@ -88,9 +88,7 @@ class DayData {
       out.add('끝나지 않은 시간 기록이 $open건 있다 — 앱과 같이 시작부터 60분으로 그려진다');
     }
     if (timeRecords.isEmpty && todos.every((t) => t.startTime == null)) {
-      // 그 문구는 글꼴 이름 없이 그려져서 한글이 OS의 대체 글꼴로 나온다(기기와 맥이 다르다).
-      out.add("시간 기록이 없다 — 시간표에 앱의 안내 문구('▶ 탭하면 시간 기록')가 나오고, "
-          '그 글자 모양은 기기와 다르다');
+      out.add('시간 기록이 없다 — 시간표가 빈 칸으로 나온다');
     }
     return out;
   }
