@@ -12,6 +12,7 @@ import '../services/notification_service.dart';
 import '../utils/planner_colors.dart';
 import '../utils/coach_mark.dart';
 import '../utils/one_line_save.dart';
+import '../utils/overdue_pull.dart';
 import '../utils/recorded_minutes.dart';
 import '../utils/tour.dart';
 import '../utils/weekly_template.dart';
@@ -742,24 +743,10 @@ class _TodoScreenState extends State<TodoScreen> {
     // 처리 중(await)에 페이지를 넘기면 _selKey가 바뀐다.
     // 시작 시점의 날짜키를 고정해, 완료 후 리스트도 그 날짜에 넣는다.
     final targetKey = _selKey;
-    // 같은 내용이 여러 날에 밀려 중복돼 있을 수 있으니 텍스트로 중복 제거하고,
-    // 이미 오늘 목록에 있는 내용은 건너뛴다(반복 클릭 시 중복 방지 포함).
-    final existing = (_byDate[targetKey] ?? []).map((t) => t.text).toSet();
-    final seen = <String>{};
-    final overdue = <Todo>[];
-    // 날짜키(YYYY-MM-DD)는 사전순 = 시간순 → 오래된 날부터 모은다.
-    final pastKeys = _byDate.keys
-        .where((k) => k.compareTo(targetKey) < 0)
-        .toList()
-      ..sort();
-    for (final k in pastKeys) {
-      for (final t in (_byDate[k] ?? [])) {
-        if (t.done || t.id == null) continue;
-        if (existing.contains(t.text)) continue;
-        if (!seen.add(t.text)) continue;
-        overdue.add(t);
-      }
-    }
+    // 고르는 규칙(오래된 날부터, 같은 내용은 하나만, 이 날에 이미 있으면 건너뜀)과
+    // 옮기기/복사 나누기는 utils/overdue_pull.dart에 있다 — 가짜 DB 테스트가 거기를 돈다.
+    final pastKeys = pastDateKeys(_byDate, targetKey);
+    final overdue = collectOverdue(_byDate, targetKey);
     if (!mounted) return;
     if (overdue.isEmpty) {
       _showSnack('가져올 밀린 할 일이 없어요');
@@ -767,31 +754,16 @@ class _TodoScreenState extends State<TodoScreen> {
     }
     setState(() => _copying = true);
     try {
-      // 시간 기록이 있는 것 = 그 날 실제로 일한 것 → 원본을 그 날에 남긴다.
-      final withRecords = await SupabaseService.todoIdsWithTimeRecords(
-          overdue.map((t) => t.id!).toList());
-      // 옮기는 것과 복사하는 것이 섞여도 **원래 보던 순서**가 유지되도록,
-      // overdue에서의 위치를 그대로 order_index로 쓴다(둘을 따로 매기면
-      // 옮긴 게 전부 앞으로, 복사한 게 전부 뒤로 몰려 순서가 뒤바뀐다).
-      final base = await SupabaseService.nextOrderIndex(targetKey);
-      final moveIds = <int>[], moveOrders = <int>[];
-      final copyTexts = <String>[], copyOrders = <int>[];
-      for (int i = 0; i < overdue.length; i++) {
-        final t = overdue[i];
-        if (withRecords.contains(t.id)) {
-          copyTexts.add(t.text);
-          copyOrders.add(base + i);
-        } else {
-          moveIds.add(t.id!);
-          moveOrders.add(base + i);
-        }
-      }
-
-      final moved = await SupabaseService.moveTodosToDate(moveIds, targetKey,
-          orderIndexes: moveOrders);
-      final created = await SupabaseService.createTodosBatch(
-          copyTexts, targetKey,
-          orderIndexes: copyOrders);
+      final result = await pullOverdueTodos(
+        overdue: overdue,
+        targetKey: targetKey,
+        todoIdsWithTimeRecords: SupabaseService.todoIdsWithTimeRecords,
+        nextOrderIndex: SupabaseService.nextOrderIndex,
+        moveTodosToDate: SupabaseService.moveTodosToDate,
+        createTodosBatch: SupabaseService.createTodosBatch,
+      );
+      final moved = result.moved;
+      final created = result.created;
       if (!mounted) return;
 
       setState(() {
@@ -802,9 +774,7 @@ class _TodoScreenState extends State<TodoScreen> {
         }
         // 화면 순서도 DB 정렬(order_index)과 똑같이 맞춘다 — 안 그러면
         // 가져온 직후와 앱 재시작 후의 순서가 달라 보인다.
-        final merged = [...moved, ...created]
-          ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
-        _byDate.putIfAbsent(targetKey, () => []).addAll(merged);
+        _byDate.putIfAbsent(targetKey, () => []).addAll(result.merged);
       });
       // 날짜가 바뀌었어도 nudge는 "가져온 날짜" 기준으로 판단해야 한다.
       _refreshNudge(dateKey: targetKey);
