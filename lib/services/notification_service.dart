@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
+import '../feature_flags.dart';
 import '../services/supabase_service.dart';
 
 // Callback type for when user taps a notification while app is running
@@ -38,6 +39,8 @@ class NotificationService {
   // 하루에 알림을 띄울 시각 오프셋 (사용자가 설정한 hour 기준)
   // 예: hour=9 → 9시, 15시, 20시
   static const _dailyOffsets = [0, 6, 11];
+  // 메모 회상을 며칠 치 예약하는가. 예약 · 취소 · _idsInUse()가 같은 값을 쓴다.
+  static const _memoMaxDays = 20;
 
   Future<void> initialize() async {
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -125,11 +128,50 @@ class NotificationService {
   // 앞까지(0..59) 돌아서 마지막 날 세 건(60 · 61 · 62)이 안 지워졌다 (#76).
   // 둘이 어긋나면 test/memo_reminder_cancel_range_test.dart가 깨진다.
   Future<void> cancelMemoReminders() async {
-    const maxDays = 20;
+    const maxDays = _memoMaxDays;
     final slots = _dailyOffsets.length;
     for (int i = slots; i < (maxDays + 1) * slots; i++) {
       await _plugin.cancel(i);
     }
+  }
+
+  // 이 빌드가 쓰는 알림 ID 전부 — 자정 플래너 · 할 일 nudge · 진행 중 배너, 그리고 메모가
+  // 켜져 있을 때만 메모 회상(3..62).
+  //
+  // 여기 없는 ID로 폰에 남아 있는 예약은 예전 빌드가 남긴 것으로 보고 cancelStaleScheduled()가
+  // 지운다. **알림 종류를 새로 만들면 그 ID를 여기에도 넣을 것** — 빠뜨리면 예약해 둔 알림이
+  // 다음에 앱을 켤 때 지워진다 (test/stale_notification_cleanup_test.dart가 잡는다).
+  static Set<int> _idsInUse({required bool memoEnabled}) => {
+        _plannerNotifId,
+        _nudgeNotifId,
+        _timerNotifId,
+        if (memoEnabled)
+          for (int i = _dailyOffsets.length;
+              i < (_memoMaxDays + 1) * _dailyOffsets.length;
+              i++)
+            i,
+      };
+
+  // 예전 빌드가 예약해 두고 간 알림을 지운다 — 앱을 켤 때 한 번 (main.dart) (#88).
+  //
+  // 메모를 끈 빌드로 덮어써도 메모 빌드가 예약해 둔 회상 알림은 폰에 남아, 앱에 없는 메모를
+  // 가리키는 알림이 뜬다. 위 cancelMemoReminders()는 홈 화면이 서버에서 메모 · 카테고리를 읽은
+  // 뒤에만 불려서, 오프라인이거나 로그인 전이면 그 실행에서는 안 지워졌다. 여기는 서버를 안 거친다.
+  //
+  // 폰에 걸려 있는 예약을 물어봐서 **이 빌드가 쓰는 ID가 아닌 것만** 지운다. 그래서 ID를 모르는
+  // 옛 예약(6월 이전 빌드의 0 · 1 · 2 등)도 같이 지워지고, 이 빌드의 알림은 목록에 있어도 그대로다.
+  // cancelAll()을 쓰지 않는 이유가 그것이다 — 떠 있는 진행 중 배너와 nudge 예약이 같이 사라진다.
+  //
+  // 목록을 못 받으면 아무것도 지우지 않는다 — 앱이 켜지는 것이 먼저다.
+  Future<void> cancelStaleScheduled({bool memoEnabled = kMemoEnabled}) async {
+    final inUse = _idsInUse(memoEnabled: memoEnabled);
+    try {
+      final pending = await _plugin.pendingNotificationRequests();
+      for (final request in pending) {
+        if (inUse.contains(request.id)) continue;
+        await _plugin.cancel(request.id);
+      }
+    } catch (_) {}
   }
 
   // 하루 3번(기본 9시/15시/20시) 각각 다른 옛 메모로 알림을 예약한다.
@@ -147,7 +189,7 @@ class NotificationService {
 
       // 메모 알림만 취소 (타이머/nudge는 유지). ID 범위는 아래 예약과 같다 —
       // slots..((maxDays+1)*slots-1), 지금 값으로 3..62 (#76)
-      const maxDays = 20;
+      const maxDays = _memoMaxDays;
       final slots = _dailyOffsets.length; // 3
       for (int i = slots; i < (maxDays + 1) * slots; i++) {
         await _plugin.cancel(i);

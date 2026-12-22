@@ -37,6 +37,9 @@ void main() async {
 
     // Notification init
     await NotificationService.instance.initialize();
+    // 예전 빌드가 예약해 두고 간 알림(꺼진 메모 회상 등)을 지운다. 이 빌드가 쓰는 알림은
+    // 안 건드린다. 로그인 · 네트워크와 상관없이 켤 때마다 본다 (#88)
+    await NotificationService.instance.cancelStaleScheduled();
     // 매일 자정 플래너 알림 예약 (매번 호출해도 동일 ID로 덮어쓰기됨)
     await NotificationService.instance.scheduleMidnightPlannerReminder();
   }

@@ -147,6 +147,8 @@ void main() {
         'initialize',
         'resolvePlatformSpecificImplementation',
         'getNotificationAppLaunchDetails',
+        // 폰에 걸려 있는 예약을 물어보기만 한다 — 예전 빌드가 남긴 것을 지울 때 쓴다 (#88).
+        'pendingNotificationRequests',
         'cancel',
         'cancelAll',
       };
