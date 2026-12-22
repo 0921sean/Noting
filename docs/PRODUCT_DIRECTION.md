@@ -46,11 +46,12 @@
 | 시간 기록 수동 추가·수정, 자정 넘긴 기록 날짜별 분할(#35, #38) | ON | `todo_screen.dart` |
 | 밀린 할 일 가져오기(과거 미완료 → 오늘) | ON | `todo_screen.dart`, `lib/screens/todo_import_menu.dart` |
 | **지난주 같은 요일 불러오기**(#44) — 할 일 이름·순서만 복사. **시간 기록은 복사하지 않는다** | ON (**실기기 미확인**) | `lib/utils/weekly_template.dart`, `todo_import_menu.dart` |
+| **어제 불러오기**(#90) — 같은 복사, 출처만 하루 전. 메뉴 · 빈 날 버튼(하나만)에 출처 날짜를 적고, 불러온 직후 '되돌리기'가 뜬다 | ON (**실기기 미확인**) | `lib/utils/weekly_template.dart`, `lib/utils/template_flow.dart`, `todo_import_menu.dart` |
 | 타이머 진행 알림 배너, 완료 90분 뒤 알림(09~22시), 자정 플래너 알림 | ON | `lib/services/notification_service.dart` |
 | **하루 플래너 화면**: 10분 칸 색 시간표 + 체크리스트, PNG 공유 | ON | `lib/screens/planner_screen.dart`, `lib/utils/planner_colors.dart` |
 | 이메일 가입·로그인·인증·비번 재설정·로그아웃·계정 삭제 | ON | `lib/screens/auth_screen.dart` 외 |
 | 온보딩 1장 + 코치마크 | ON | `lib/screens/onboarding_screen.dart` |
-| PostHog 이벤트: `sign_up`, `onboarding_completed`, `app_open`(source), `todo_created`, `planner_shared`, `template_applied` (+ 메모 화면용 2개 — 메모가 꺼져 있어 닿지 않는다) | ON | `lib/services/analytics_service.dart` |
+| PostHog 이벤트: `sign_up`, `onboarding_completed`, `app_open`(source), `todo_created`, `planner_shared`, `template_applied`(#90부터 출처 `template` 포함), `template_todos_deleted`(#90 — 불러온 뒤 지운 개수) (+ 메모 화면용 2개 — 메모가 꺼져 있어 닿지 않는다) | ON | `lib/services/analytics_service.dart` |
 | 다기기 동기화(Supabase, RLS) | ON | `lib/services/supabase_service.dart` |
 | 메모·랜덤 회상·회상 알림, AI 메모 분류 | **OFF** (`kMemoEnabled=false`, 코드·데이터 보존) | `lib/feature_flags.dart` |
 
@@ -150,7 +151,7 @@
 | 0 | **계측 메우기** — `time_recorded` 이벤트, 공유 결과·대상 기록, 가입 때 "어디서 알았나요" 한 문항 | S | 이것 없이는 6절 지표를 PostHog로 못 잰다 | 안 함. **가장 먼저** |
 | 1 | 지난주 같은 요일 불러오기 | — | v1의 출시 포함 기능 | **들어감**(#44). 실기기 확인 남음 |
 | 2 | 스토리용 틀 + `▶ Noting` 이름표 (시안 A) | M | 지금 이미지는 스토리에서 가리고 이름이 없다 | 시안만. **불변 규칙을 풀지 결정 필요** |
-| 3 | "어제 불러오기" 또는 불러오는 곳 고르기 | S~M | 어제 일치 48.0% 대 7일 전 35.6%. 통째로 불러오면 지울 것 50.6% 대 63.6% | 먼저 `template_applied` 뒤 삭제 수를 본다 |
+| 3 | "어제 불러오기" 또는 불러오는 곳 고르기 | S~M | 어제 일치 48.0% 대 7일 전 35.6%. 통째로 불러오면 지울 것 50.6% 대 63.6% | **이름 불러오기만 들어감**(#90). 먼저 적어 둔 합격선은 **불합격** — 화~금에서 불러온 뒤 조작 수 중앙값 6.0 대 직접 입력 6.0(평균 6.4 대 6.5). 블록 복사는 안 했다(별도 결정). `template_todos_deleted`로 삭제 수를 본다. 실기기 확인 남음 |
 | 4 | 최근 이름 자동완성 | S | 이름의 75.0%가 재등장, 상위 10종이 54.9% | 안 함 |
 | 5 | 하루 끝 "오늘 한 장" 카드 | M | 공유를 권하는 곳이 없다 | 제안만 |
 | 6 | 주간 한 장 ("5/7일 · N시간") | L | 지표와 단위가 같고, 끊겨도 0이 되지 않는다 | 제안만. 시안 없음 |

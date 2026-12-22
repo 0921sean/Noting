@@ -140,7 +140,7 @@ lib/
 │   ├── auth_screen.dart      # 로그인/가입 (세그먼티드 탭 UI)
 │   ├── home_screen.dart      # 메모 탭 + 모드 토글 + 회상 카드
 │   ├── todo_screen.dart      # 투두 탭 + 주간 캘린더 + 타이머
-│   ├── todo_import_menu.dart # 가져오기 메뉴(밀린 할 일 / 지난주 같은 요일) + 빈 날 버튼
+│   ├── todo_import_menu.dart # 가져오기 메뉴(밀린 할 일 / 어제 / 지난주 같은 요일 — 출처 날짜가 적힌다) + 빈 날 버튼(하나만) + 되돌리기 스낵바
 │   ├── one_line_input_screen.dart # 한 줄 입력 시험판(#65) — 문장 → 미리보기 → 확인 뒤 저장. kOneLineInputEnabled(기본 꺼짐) 뒤
 │   ├── planner_screen.dart   # 9:16 색깔 시간표, share_plus 공유
 │   ├── settings_screen.dart  # 알림 시간/계정 삭제/로그아웃/사용법/개인정보(방침 링크 · 사용 통계 보내기 스위치)
@@ -155,7 +155,10 @@ lib/
 ├── utils/
 │   ├── coach_mark.dart       # showcaseview 헬퍼 (Builder 감싸기 주의)
 │   ├── tour.dart             # 설정→사용법에서 코치마크 재트리거용 글로벌
-│   ├── weekly_template.dart  # 지난주 같은 요일 복사 로직 (순수 함수 — 테스트 있음)
+│   ├── weekly_template.dart  # 다른 날의 이름 복사(어제 #90 · 지난주 같은 요일 #44) — 출처 날짜 · 요일별 기본 출처 표 · 버튼 문구 · 되돌리기 (순수 함수 — 테스트 있음)
+│   ├── template_flow.dart    # 위 복사 · 되돌리기 · 밀어서 지우기에서 무엇을 세어 보내는지 (template_applied / template_todos_deleted). time_recorded는 안 보낸다
+│   ├── template_ledger.dart  # 불러와서 만든 할 일의 id를 기기에만 적어 두는 장부(SharedPreferences) — "불러온 뒤 지운 개수"용, 밖으로 안 나간다
+│   ├── overdue_pull.dart     # 밀린 할 일 가져오기의 고르기 · 옮기기/복사 나누기 (화면에서 빼낸 것 — 동작은 같다)
 │   ├── one_line_parser.dart  # 한 줄 문장 → 이름 + 시각. 기기 안 규칙만(import 없음), 오전/오후를 추측하지 않는다
 │   ├── one_line_plan.dart    # 겹침 정리(짧은 쪽이 긴 쪽을 자른다) + 저장 계획
 │   ├── one_line_save.dart    # 위 계획을 저장 (같은 이름 할 일에 붙임, 시간 기록은 한 번에 insert)
@@ -174,6 +177,8 @@ scripts/render_daily.sh       # 하루 플래너 공유 이미지를 폰 없이 
 tool/render_daily/            # 위 스크립트의 본체 — PlannerScreen을 그대로 띄워 찍는다 (앱에는 안 들어감)
 docs/RENDER_DAILY.md          # 위 도구 설명서 (왜 flutter test가 아닌지, 확인한 것·못 한 것)
 scripts/capture_one_line.sh   # 한 줄 입력 화면을 폰 없이 찍기 (같은 방법, 본체는 tool/one_line_capture/) → docs/one_line_input/
+docs/research/scripts/yesterday_ops.py # '불러온 뒤 실제 하루가 되기까지의 조작 수' 재기(#90 1단계) — 읽기 전용 뷰, 출력은 숫자뿐, --selftest
+test/support/fake_todo_db.dart # 가짜 DB(SupabaseService와 같은 모양) — 불러오기 · 밀린 할 일 · 되돌리기를 진짜 로직으로 끝까지 돌릴 때
 docs/legal/                   # 이용약관 초안 · 방침 수정안 · 대조표(주장 ↔ 근거). 게시 전 초안이다 — 게시본은 레포 noting-legal(결재 대상)
 ```
 

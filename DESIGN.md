@@ -111,7 +111,11 @@ kPlannerColors = [
 1. **진입 마찰 최소화** — 텍스트 입력 즉시 저장, 확인 창 없이
 2. **타이머 탭 2번** — 시작(▶)/종료(⏹), TimePicker는 수동 수정용으로만
 3. **플래너 공유** — 시스템 share sheet 직접 호출
-4. **어제 복사** — 미완료 항목만 오늘로
+4. **다른 날에서 들여오기** — 날짜 줄 메뉴 하나에 기능 셋. 옮기는 것과 복사하는 것을 문구로 가른다
+   - **밀린 할 일 가져오기** — 이전 날짜의 미완료 항목을 이 날로 **옮긴다**(시간 기록이 달린 것은 복사하고 원본을 그날에 남긴다). 예전에 이 문서가 '어제 복사 — 미완료 항목만 오늘로'라고 적던 것이 이것이다
+   - **어제 불러오기**(#90) · **지난주 같은 요일 불러오기**(#44) — 그날 목록의 **이름과 순서만** 미완료로 **복사한다**. 원본 날짜는 바뀌지 않고, 완료 표시와 시간 기록은 따라오지 않는다. 메뉴 · 버튼에 **출처 날짜**를 적는다(`어제(12/22 화)`, `지난주 수요일(12/16)` — 오늘이 아닌 날을 보고 있으면 `전날(…)`)
+   - **빈 날에는 버튼 하나만** — 요일별 기본 출처(그날이 비었으면 다른 출처, 둘 다 비었으면 버튼 없음)
+   - **되돌리기** — 불러온 직후 스낵바(6초)에서. 이번에 만든 것만 한 번에 지우고, 그새 시간 기록이 생긴 것은 남긴다
 
 ---
 
@@ -121,6 +125,9 @@ kPlannerColors = [
 - `Icons.play_circle_outline` — timer start
 - `Icons.stop_circle_outlined` — timer stop (planner color when active)
 - `Icons.grid_view_rounded` — planner access
-- `Icons.copy_outlined` — yesterday copy
+- `Icons.copy_outlined` — import menu (밀린 할 일 가져오기 / 어제 · 지난주 같은 요일 불러오기)
+- `Icons.assignment_late_outlined` — menu item: 밀린 할 일 가져오기 (move)
+- `Icons.history_outlined` — menu item: 어제 불러오기 (copy)
+- `Icons.event_repeat_outlined` — menu item: 지난주 같은 요일 불러오기 (copy) · empty-day load button
 - `Icons.ios_share_rounded` — export/share
 - `Icons.check_box` / `Icons.check_box_outline_blank` — planner checklist
