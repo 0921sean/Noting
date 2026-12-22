@@ -69,8 +69,10 @@ void main() {
         source: TimeRecordSource.timer, minutes: 30),
     'ai_classify_used': () =>
         AnalyticsService.aiClassifyUsed(success: true, notesCount: 3),
-    'template_applied': () =>
-        AnalyticsService.templateApplied(count: 2, skipped: 0, entry: 'menu'),
+    'template_applied': () => AnalyticsService.templateApplied(
+        template: 'yesterday', count: 2, skipped: 0, entry: 'menu'),
+    'template_todos_deleted': () => AnalyticsService.templateTodosDeleted(
+        template: 'yesterday', count: 1, via: 'swipe'),
     r'$identify': () => AnalyticsService.identify('user-uuid-1'),
   };
 

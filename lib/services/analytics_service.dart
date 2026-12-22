@@ -228,18 +228,42 @@ class AnalyticsService {
         if (notesCount != null) 'notes_count': notesCount,
       });
 
-  /// '지난주 같은 요일 불러오기'로 할 일이 실제로 들어갔을 때.
+  /// 다른 날의 할 일 이름을 불러와 실제로 들어갔을 때 (#44 지난주 같은 요일, #90 어제).
+  ///
+  /// [template]은 어디서 불러왔나 — 'yesterday' / 'last_week'
+  /// (`TemplateSource.analyticsName`). #90 전의 이벤트는 전부 'last_week'다.
   /// [entry]는 어디서 눌렀는지 — 'menu'(날짜 줄 메뉴) / 'empty_state'(빈 날 버튼).
   /// 빈 날 버튼이 안 쓰이면 반복 일과 가설 자체를 다시 봐야 해서 나눠 둔다.
   static Future<void> templateApplied({
+    required String template,
     required int count,
     required int skipped,
     required String entry,
   }) =>
       _send('template_applied', props: {
-        'template': 'last_week',
+        'template': template,
         'count': count,
         'skipped': skipped,
         'entry': entry,
+      });
+
+  /// 불러온 할 일을 지웠을 때 (#90). "불러온 것 가운데 몇 개를 지워야 했나"를 재는 재료다 —
+  /// 출처별로 이 이벤트의 `count` 합을 `template_applied`의 `count` 합에 견준다.
+  ///
+  /// [via]는 어떻게 지웠나 — 'swipe'(하나씩 밀어서, count는 늘 1) /
+  /// 'undo'(스낵바의 '되돌리기'로 한 번에). 둘은 뜻이 다르다: 앞쪽은 "몇 개는 안 맞았다",
+  /// 뒤쪽은 "통째로 안 맞았다".
+  ///
+  /// 할 일 이름 · id는 보내지 않는다. 어느 할 일이 불러온 것인지는 기기에만 적어 둔다
+  /// (`utils/template_ledger.dart`).
+  static Future<void> templateTodosDeleted({
+    required String template,
+    required int count,
+    required String via,
+  }) =>
+      _send('template_todos_deleted', props: {
+        'template': template,
+        'count': count,
+        'via': via,
       });
 }

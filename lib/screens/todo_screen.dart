@@ -14,6 +14,7 @@ import '../utils/coach_mark.dart';
 import '../utils/one_line_save.dart';
 import '../utils/overdue_pull.dart';
 import '../utils/recorded_minutes.dart';
+import '../utils/template_flow.dart';
 import '../utils/tour.dart';
 import '../utils/weekly_template.dart';
 import 'one_line_input_screen.dart';
@@ -57,9 +58,9 @@ class _TodoScreenState extends State<TodoScreen> {
   // 네트워크 왕복 중에 사용자가 같은/다른 버튼을 또 누르면 두 작업이 겹쳐
   // 결과가 꼬인다(중복 삽입, 고아 레코드, 서로의 변경 되돌리기).
   // 그래서 "진행 중" 상태를 들고 버튼을 잠그고 스피너를 보여준다.
-  // 밀린 할 일 가져오기 / 지난주 같은 요일 불러오기. 둘 다 "대상 날짜에 이미
-  // 뭐가 있는지" 보고 넣기 때문에, 겹쳐 돌면 같은 이름이 두 번 들어간다 →
-  // 잠금 하나를 같이 쓴다.
+  // 밀린 할 일 가져오기 / 어제 · 지난주 같은 요일 불러오기 / 불러오기 되돌리기.
+  // 앞의 둘은 "대상 날짜에 이미 뭐가 있는지" 보고 넣기 때문에, 겹쳐 돌면 같은 이름이
+  // 두 번 들어간다 → 잠금 하나를 같이 쓴다.
   bool _copying = false;
   bool _adding = false; // 할 일 추가
   // 투두별 진행 중 작업 — 해당 항목의 버튼만 잠근다(다른 항목은 계속 조작 가능).
@@ -426,6 +427,8 @@ class _TodoScreenState extends State<TodoScreen> {
     });
     _refreshNudge();
     _refreshTimerBanner();
+    // 불러와서 만든 할 일이었으면 "불러온 뒤 지운 개수"로 센다(#90). 직접 적은 것은 안 센다.
+    if (todo.id != null) unawaited(noteTodoDeleted(todo.id!));
     await SupabaseService.deleteTodo(todo.id!);
   }
 
@@ -790,48 +793,46 @@ class _TodoScreenState extends State<TodoScreen> {
     }
   }
 
-  // ─── 지난주 같은 요일 불러오기 ───────────────────────────────────────────────
-  // 보고 있는 날짜의 7일 전 할 일 목록을 이 날짜로 **복사**한다(원본은 그대로).
-  // 근무·헬스처럼 매주 반복되는 일과를 매일 다시 적지 않게 하려는 것.
+  // ─── 다른 날의 이름 불러오기 — 어제(#90) / 지난주 같은 요일(#44) ─────────────
+  // 보고 있는 날짜의 하루 전 또는 7일 전 할 일 목록을 이 날짜로 **복사**한다(원본 날짜는
+  // 읽기만 한다). 근무·헬스처럼 되풀이되는 일과를 매일 다시 적지 않게 하려는 것.
   //
   // 밀린 할 일 가져오기와 다른 점: 저쪽은 못 끝낸 일을 **옮기고**, 이쪽은 끝냈든
   // 아니든 그날 목록을 미완료 상태로 새로 만든다. 시간 기록은 복사하지 않는다 —
   // 시간 기록은 "실제로 한 일"이라 미리 넣으면 플래너에 하지 않은 블록이 생긴다.
-  String get _lastWeekLabel {
-    final d = lastWeekSameWeekday(_selectedDate);
-    return '지난주 ${_dayLabels[d.weekday % 7]}요일';
-  }
+  //
+  // 복사 · 되돌리기 · 세어 보내기는 utils/template_flow.dart에 있다(가짜 DB 테스트가 거기를
+  // 돈다). 여기는 잠금과 화면 반영만 한다.
+  String _templateLabel(TemplateSource source) => templateSourceLabel(
+      date: _selectedDate, source: source, today: _today());
 
-  // 빈 날 화면에 버튼을 보일지. 화면이 아는 범위에서만 판단한다(네트워크 없음).
+  // 빈 날 버튼이 쓸 출처(null이면 버튼 없음). 화면이 아는 범위에서만 판단한다(네트워크 없음).
   // 실제 복사는 서버에서 다시 읽으므로, 여기서 안 보여도 메뉴로는 불러올 수 있다.
-  bool get _lastWeekHasTodos {
-    final key = _key(lastWeekSameWeekday(_selectedDate));
-    return (_byDate[key] ?? const []).any((t) => t.text.trim().isNotEmpty);
-  }
+  TemplateSource? get _emptyDaySource => pickEmptyDaySource(
+        _selectedDate,
+        (d) => (_byDate[_key(d)] ?? const <Todo>[])
+            .any((t) => t.text.trim().isNotEmpty),
+      );
 
   // entry: 어디서 눌렀는지(분석용) — 'menu' / 'empty_state'
-  Future<void> _applyLastWeek({required String entry}) async {
+  Future<void> _applyTemplate(TemplateSource source,
+      {required String entry}) async {
     if (_copying) return; // 연타 방지 — _pullOverdue와 같은 이유
     // 처리 중(await)에 날짜가 바뀌어도 시작 시점의 날짜로 넣는다.
     final targetKey = _selKey;
-    final sourceKey = _key(lastWeekSameWeekday(_selectedDate));
-    final label = _lastWeekLabel;
+    final sourceKey = _key(templateSourceDate(_selectedDate, source));
+    final label = _templateLabel(source);
     setState(() => _copying = true);
     try {
-      final result = await copyTodosFromDate(
+      final result = await applyTemplate(
+        source: source,
         sourceKey: sourceKey,
         targetKey: targetKey,
+        entry: entry,
         readTodosForDate: SupabaseService.readTodosForDate,
         createTodosBatch: SupabaseService.createTodosBatch,
         localTarget: List.of(_byDate[targetKey] ?? const <Todo>[]),
       );
-      if (result.created.isNotEmpty) {
-        unawaited(AnalyticsService.templateApplied(
-          count: result.created.length,
-          skipped: result.skipped,
-          entry: entry,
-        ));
-      }
       if (!mounted) return;
       if (result.created.isEmpty) {
         _showSnack(result.sourceEmpty
@@ -845,12 +846,101 @@ class _TodoScreenState extends State<TodoScreen> {
           _byDate.putIfAbsent(targetKey, () => []).addAll(result.created));
       _refreshNudge(dateKey: targetKey);
       final n = result.created.length;
-      _showSnack(result.skipped == 0
-          ? '$label 할 일 $n개를 불러왔어요'
-          : '$label 할 일 $n개를 불러왔어요 (이미 있는 ${result.skipped}개는 건너뜀)');
+      _showUndoSnack(
+        result.skipped == 0
+            ? '$label 할 일 $n개를 불러왔어요'
+            : '$label 할 일 $n개를 불러왔어요 (이미 있는 ${result.skipped}개는 건너뜀)',
+        source: source,
+        targetKey: targetKey,
+        created: List.of(result.created),
+      );
     } catch (e) {
       if (!mounted) return;
       _showSnack('불러오지 못했어요. 다시 시도해주세요');
+    } finally {
+      if (mounted) setState(() => _copying = false);
+    }
+  }
+
+  void _showUndoSnack(
+    String message, {
+    required TemplateSource source,
+    required String targetKey,
+    required List<Todo> created,
+  }) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(templateLoadedSnackBar(
+      message: message,
+      onUndo: () => unawaited(_undoTemplate(source, targetKey, created)),
+    ));
+  }
+
+  // 스낵바의 '되돌리기' — 방금 불러온 것만 한 번에 지운다. 이 날에 원래 있던 할 일과
+  // 원본 날짜는 건드리지 않는다. 그새 시간 기록이 생긴 것은 남긴다(undoTemplateCopy).
+  Future<void> _undoTemplate(
+      TemplateSource source, String targetKey, List<Todo> created) async {
+    // 스낵바는 화면보다 오래 살 수 있다(로그아웃 등으로 이 화면이 내려간 뒤에 눌릴 수 있다).
+    if (!mounted) return;
+    // 다른 가져오기가 도는 중이면 끝나기를 기다린다. 되돌리기 버튼은 한 번 누르면 사라져서,
+    // 여기서 그냥 돌아가면 되돌릴 길이 없어진다. (가져오기 한 번은 왕복 두세 번이다.)
+    for (int i = 0; _copying && i < 100; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (!mounted) return;
+    }
+    if (_copying) {
+      _showSnack('되돌리지 못했어요. 다시 시도해주세요');
+      return;
+    }
+    // 아직 목록에 남아 있는 것만 넘긴다. 그새 밀어서 지운 것은 이미 없고, 그때 이미 셌다.
+    // 날짜를 가리지 않고 찾는 건, 그새 밀린 할 일 가져오기로 다른 날로 옮겨졌을 수 있어서다.
+    final ids = {
+      for (final t in created)
+        if (t.id != null) t.id!,
+    };
+    final remaining = [
+      for (final list in _byDate.values)
+        for (final t in list)
+          if (ids.contains(t.id)) t,
+    ];
+    if (remaining.isEmpty) {
+      _showSnack('되돌릴 할 일이 남아 있지 않아요');
+      return;
+    }
+    setState(() => _copying = true);
+    try {
+      final result = await undoTemplate(
+        source: source,
+        created: remaining,
+        todoIdsWithTimeRecords: SupabaseService.todoIdsWithTimeRecords,
+        deleteTodosBatch: SupabaseService.deleteTodosBatch,
+      );
+      if (!mounted) return;
+      final deleted = result.deletedIds.toSet();
+      setState(() {
+        for (final list in _byDate.values) {
+          list.removeWhere((t) => deleted.contains(t.id));
+        }
+        for (final id in deleted) {
+          _activeRecordIds.remove(id);
+          _timerStartTimes.remove(id);
+          _timeRecords.remove(id);
+        }
+      });
+      _refreshNudge(dateKey: targetKey);
+      _refreshTimerBanner();
+      if (deleted.isEmpty) {
+        _showSnack('시간 기록이 생겨서 되돌리지 않았어요');
+      } else if (result.kept == 0) {
+        _showSnack('불러온 할 일 ${deleted.length}개를 되돌렸어요');
+      } else {
+        _showSnack(
+            '불러온 할 일 ${deleted.length}개를 되돌렸어요 (시간 기록이 생긴 ${result.kept}개는 남겼어요)');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      // 실패하면 되돌리기를 다시 내준다 — 스낵바는 이미 닫혔다.
+      _showUndoSnack('되돌리지 못했어요',
+          source: source, targetKey: targetKey, created: created);
     } finally {
       if (mounted) setState(() => _copying = false);
     }
@@ -1477,16 +1567,22 @@ class _TodoScreenState extends State<TodoScreen> {
             context: context,
             key: _copyKey,
             title: '할 일 가져오기',
-            description: '못 끝낸 할 일을 이 날로 옮기거나,\n지난주 같은 요일의 할 일을 불러와요.',
+            description: '못 끝낸 할 일을 이 날로 옮기거나,\n어제 · 지난주 같은 요일의 할 일을 불러와요.',
             targetShapeBorder: const CircleBorder(),
             child: TodoImportMenu(
               busy: _copying,
-              lastWeekLabel: _lastWeekLabel,
+              yesterdayLabel: _templateLabel(TemplateSource.yesterday),
+              lastWeekLabel: _templateLabel(TemplateSource.lastWeek),
               onSelected: (action) {
-                if (action == TodoImportAction.overdue) {
-                  unawaited(_pullOverdue());
-                } else {
-                  unawaited(_applyLastWeek(entry: 'menu'));
+                switch (action) {
+                  case TodoImportAction.overdue:
+                    unawaited(_pullOverdue());
+                  case TodoImportAction.yesterday:
+                    unawaited(_applyTemplate(TemplateSource.yesterday,
+                        entry: 'menu'));
+                  case TodoImportAction.lastWeek:
+                    unawaited(_applyTemplate(TemplateSource.lastWeek,
+                        entry: 'menu'));
                 }
               },
             ),
@@ -1521,10 +1617,16 @@ class _TodoScreenState extends State<TodoScreen> {
   Widget _buildTodoList() {
     final todos = _selTodos;
     if (todos.isEmpty) {
+      // 버튼은 하나만 — 요일별 기본 출처(없으면 다른 출처), 버튼에 그 날짜가 적힌다.
+      final source = _emptyDaySource;
       return TodoEmptyState(
-        lastWeekLabel: _lastWeekHasTodos ? _lastWeekLabel : null,
+        sourceLabel: source == null ? null : _templateLabel(source),
         busy: _copying,
-        onLoadLastWeek: () => unawaited(_applyLastWeek(entry: 'empty_state')),
+        onLoad: () {
+          if (source != null) {
+            unawaited(_applyTemplate(source, entry: 'empty_state'));
+          }
+        },
       );
     }
 
