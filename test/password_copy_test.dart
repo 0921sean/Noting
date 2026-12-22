@@ -8,6 +8,10 @@
 // 넣고 눌러서, 문구가 말한 길이보다 짧으면 거절되고 그 길이부터는 지나가는지 본다.
 // 여기가 깨지면 문구 · 앱 검증 · 서버 기록 가운데 하나만 바뀐 것이다. 셋을 같이 맞춘다.
 //
+// #88부터는 앱이 미리 거르는 길이도 같은 숫자다 — 전에는 재설정 화면이 6자 미만만 거르고 가입
+// 화면은 거르지 않아서, 안내는 8자인데 그보다 짧은 것이 서버까지 갔다가 거절됐다. 이제 서버가
+// 거절할 길이는 두 화면 모두 **보내지 않는다**(로그인은 거르지 않는다). 그것도 여기서 본다.
+//
 // 가짜로 바꾼 것은 화면 밖 넷이다.
 //  - Supabase: 가짜 HTTP 클라이언트가 서버 노릇을 한다. **서버의 최소 길이는 코드에 없다**
 //    (Supabase 프로젝트 설정이다). 그래서 진짜 서버가 돌려준 거절 응답을 그대로 적어 두고
@@ -46,15 +50,17 @@ final int _serverMinLength = int.parse(RegExp(r'at least (\d+) characters')
         (jsonDecode(_recordedWeakPasswordBody) as Map)['msg'] as String)!
     .group(1)!);
 
-/// 재설정 화면이 서버에 보내기 전에 미리 거르는 길이(`pw.length < 6`). #83은 문구만 고치고
-/// 이 검증은 그대로 뒀다. 서버보다 느슨해서 6~7자는 앱을 지나 서버에서 거절된다.
-/// 화면의 숫자를 바꾸면 아래 '앱이 미리 거르는 길이' 테스트가 깨진다 — 문구와 같이 볼 것.
-const _resetPrecheckLength = 6;
+/// 서버 설정이 앱보다 엄격해진 경우를 흉내 낼 때만 넣는 최소 길이. 평소에는 null이고
+/// 가짜 서버는 위 기록의 길이([_serverMinLength])대로 거절한다.
+int? _stricterServerMinLength;
 
 /// 길이 검사를 지난 비밀번호에 가짜 서버가 돌려주는 거절. 재설정을 성공시키면 화면이
 /// HomeScreen으로 넘어가 버려서(테스트에서 못 띄운다), 길이와 상관없는 다른 사유로 돌려보낸다.
 const _samePasswordMessage =
     'New password should be different from the old password.';
+
+/// 로그인에 가짜 서버가 돌려주는 거절 — 성공시키면 화면이 HomeScreen으로 넘어가 버린다.
+const _invalidLoginMessage = 'Invalid login credentials';
 
 const _user = {
   'id': '00000000-0000-4000-8000-000000000001',
@@ -85,8 +91,15 @@ Future<http.Response> _serve(http.Request request) async {
   if (isSignUp || isUpdateUser) {
     final password = (jsonDecode(request.body) as Map)['password'] as String;
     _received.add((path, password));
-    if (password.length < _serverMinLength) {
-      return json(422, _recordedWeakPasswordBody);
+    // 진짜 서버처럼 글자(코드 포인트) 수로 센다 — supabase/auth `internal/api/password.go`의
+    // `utf8.RuneCountInString(password) < MinLength` (2026-11-03 #2879부터. 그 전에는 바이트 수).
+    final min = _stricterServerMinLength ?? _serverMinLength;
+    if (password.runes.length < min) {
+      return json(
+          422,
+          _recordedWeakPasswordBody.replaceFirst(
+              'at least $_serverMinLength characters',
+              'at least $min characters'));
     }
     // 가입: 확인 메일을 기다리는 상태 — 세션 없이 사용자만 돌려준다.
     if (isSignUp) return json(200, _user);
@@ -94,6 +107,15 @@ Future<http.Response> _serve(http.Request request) async {
       'code': 422,
       'error_code': 'same_password',
       'msg': _samePasswordMessage,
+    });
+  }
+  if (request.method == 'POST' && path == '/auth/v1/token') {
+    final password = (jsonDecode(request.body) as Map)['password'] as String;
+    _received.add((path, password));
+    return json(400, {
+      'code': 400,
+      'error_code': 'invalid_credentials',
+      'msg': _invalidLoginMessage,
     });
   }
   if (request.method == 'POST' && path == '/auth/v1/logout') {
@@ -148,6 +170,7 @@ void main() {
 
   setUp(() {
     _received.clear();
+    _stricterServerMinLength = null;
     // 받아만 두고 밖으로는 안 내보낸다.
     AnalyticsService.debugSink = (event, props) {};
   });
@@ -180,6 +203,16 @@ void main() {
         find.widgetWithText(TextField, '이메일'), 'someone@example.com');
     await tester.enterText(find.widgetWithText(TextField, '비밀번호'), password);
     await tester.tap(find.byIcon(Icons.person_add_alt_1_rounded));
+    await tester.pumpAndSettle();
+  }
+
+  /// 로그인 탭(처음 뜨는 탭)에서 [password]로 로그인을 눌러 본다.
+  Future<void> submitLogin(WidgetTester tester, String password) async {
+    await open(tester, const AuthScreen());
+    await tester.enterText(
+        find.widgetWithText(TextField, '이메일'), 'someone@example.com');
+    await tester.enterText(find.widgetWithText(TextField, '비밀번호'), password);
+    await tester.tap(find.byIcon(Icons.login_rounded));
     await tester.pumpAndSettle();
   }
 
@@ -252,29 +285,90 @@ void main() {
     });
   });
 
+  group('미리 거르는 길이 — 서버가 거절할 길이만 (#88)', () {
+    test('경계 — 서버가 말한 길이보다 짧은 것만 거른다', () {
+      for (var length = 0; length <= _serverMinLength + 1; length++) {
+        expect(isPasswordTooShort(_password(length)), length < _serverMinLength,
+            reason: '$length자');
+      }
+    });
+
+    test('글자 수는 서버처럼 센다 — 이모지도 한글도 한 글자가 한 자다', () {
+      // '😀'는 String.length로는 2다(UTF-16 단위). 서버는 글자(코드 포인트)로 세어 1이다.
+      final fourEmoji = '😀' * 4;
+      expect(fourEmoji.length, 8, reason: 'String.length로 세면 8자로 보여 앱을 지나간다');
+      expect(isPasswordTooShort(fourEmoji), isTrue);
+      expect(isPasswordTooShort('😀' * _serverMinLength), isFalse);
+      expect(isPasswordTooShort('가' * (_serverMinLength - 1)), isTrue);
+      expect(isPasswordTooShort('가' * _serverMinLength), isFalse);
+    });
+  });
+
   group('가입 화면 — 문구가 말한 길이와 실제로 통과하는 길이', () {
     for (var length = 1; length <= _serverMinLength + 1; length++) {
       final passes = length >= _serverMinLength;
-      testWidgets('$length자 → ${passes ? '지나간다' : '거절되고 길이 문구가 뜬다'}',
+      testWidgets('$length자 → ${passes ? '지나간다' : '서버에 안 보내고 길이 문구가 뜬다'}',
           (tester) async {
         // 문구가 말한 길이를 기준으로 본다 — 문구가 틀리면 여기서 어긋난다.
         expect(passes, length >= kPasswordMinLength);
         final password = _password(length);
         await submitSignUp(tester, password);
 
-        // 가입 화면은 길이를 미리 거르지 않는다 — 거절은 전부 서버가 한다.
-        expect(_received, [('/auth/v1/signup', password)]);
         expect(find.textContaining('Password should be'), findsNothing,
             reason: '서버의 영어 메시지가 그대로 보이면 안 된다');
         if (passes) {
+          // 문구가 된다고 한 길이를 앱이 미리 막으면 안 된다 — 서버까지 가야 한다.
+          expect(_received, [('/auth/v1/signup', password)]);
           expect(find.text(kPasswordTooShortMessage), findsNothing);
           expect(find.textContaining('확인 메일을 보냈어요'), findsOneWidget);
         } else {
+          // 서버가 거절할 길이는 앱이 미리 거른다 — 서버까지 가지 않는다 (#88).
+          expect(_received, isEmpty,
+              reason: '$length자가 서버까지 갔다 — 미리 거르는 길이가 서버보다 느슨하다');
           expect(find.text(kPasswordTooShortMessage), findsOneWidget);
           expect(find.textContaining('확인 메일을 보냈어요'), findsNothing);
         }
       });
     }
+
+    testWidgets('이모지 4개(String.length로는 8)는 안 보내고, 한글 $_serverMinLength자는 보낸다',
+        (tester) async {
+      await submitSignUp(tester, '😀' * 4);
+      expect(_received, isEmpty);
+      expect(find.text(kPasswordTooShortMessage), findsOneWidget);
+
+      final korean = '가' * _serverMinLength;
+      await submitSignUp(tester, korean);
+      expect(_received, [('/auth/v1/signup', korean)]);
+      expect(find.text(kPasswordTooShortMessage), findsNothing);
+      expect(find.textContaining('확인 메일을 보냈어요'), findsOneWidget);
+    });
+
+    testWidgets('서버 설정이 앱보다 엄격해져도 서버의 영어 문장이 그대로 뜨지 않는다', (tester) async {
+      // 앱이 미리 거르니 평소에는 서버의 길이 거절을 볼 일이 없다. 누가 Supabase 설정만 올리면
+      // 앱을 지난 길이가 서버에서 거절된다 — 그때도 한국어 문구가 떠야 한다.
+      // (그 문구의 숫자는 앱의 옛 숫자다 — kPasswordMinLength를 같이 올리라는 신호다.)
+      _stricterServerMinLength = _serverMinLength + 2;
+      final password = _password(_serverMinLength + 1);
+      await submitSignUp(tester, password);
+
+      expect(_received, [('/auth/v1/signup', password)]);
+      expect(find.textContaining('Password should be'), findsNothing);
+      expect(find.text(kPasswordTooShortMessage), findsOneWidget);
+    });
+  });
+
+  group('로그인 — 길이로 거르지 않는다', () {
+    testWidgets('1자 비밀번호도 서버까지 간다 — 이미 있는 비밀번호가 맞는지는 서버만 안다', (tester) async {
+      final password = _password(1);
+      await submitLogin(tester, password);
+
+      expect(_received, [('/auth/v1/token', password)]);
+      expect(find.text(kPasswordTooShortMessage), findsNothing);
+      expect(find.text('이메일 또는 비밀번호가 틀렸어요'), findsOneWidget);
+      // 로그인 탭에는 길이 안내도 없다.
+      expect(find.text(kPasswordHelperText), findsNothing);
+    });
   });
 
   group('재설정 화면 — 문구가 말한 길이와 실제로 통과하는 길이', () {
@@ -290,7 +384,7 @@ void main() {
 
     for (var length = 1; length <= _serverMinLength + 1; length++) {
       final passes = length >= _serverMinLength;
-      testWidgets('$length자 → ${passes ? '지나간다' : '거절되고 길이 문구가 뜬다'}',
+      testWidgets('$length자 → ${passes ? '지나간다' : '서버에 안 보내고 길이 문구가 뜬다'}',
           (tester) async {
         expect(passes, length >= kPasswordMinLength);
         final password = _password(length);
@@ -305,26 +399,36 @@ void main() {
           expect(find.text(_samePasswordMessage), findsOneWidget,
               reason: '길이 검사를 지나 서버의 다음 검사까지 갔어야 한다');
         } else {
+          // 서버가 거절할 길이는 앱이 미리 거른다 — 전에는 6~7자가 서버까지 갔다 (#88).
+          expect(_received, isEmpty,
+              reason: '$length자가 서버까지 갔다 — 미리 거르는 길이가 서버보다 느슨하다');
           expect(find.text(kPasswordTooShortMessage), findsOneWidget);
         }
       });
     }
 
-    testWidgets('앱이 미리 거르는 길이는 그대로다 — $_resetPrecheckLength자 미만은 서버에 안 보낸다',
+    testWidgets('이모지 4개(String.length로는 8)는 안 보내고, 한글 $_serverMinLength자는 보낸다',
         (tester) async {
-      for (var length = 1; length <= _serverMinLength + 1; length++) {
-        _received.clear();
-        final password = _password(length);
-        await submitReset(tester, password);
-        expect(
-            _received,
-            length < _resetPrecheckLength
-                ? isEmpty
-                : [('/auth/v1/user', password)],
-            reason: '$length자 — 화면의 미리 거르는 길이가 바뀌었다. 문구가 여전히 맞는지 볼 것');
-      }
-      // 미리 거르는 길이가 문구보다 길면 "된다고 한 길이"를 앱이 막게 된다.
-      expect(_resetPrecheckLength, lessThanOrEqualTo(kPasswordMinLength));
+      await submitReset(tester, '😀' * 4);
+      expect(_received, isEmpty);
+      expect(find.text(kPasswordTooShortMessage), findsOneWidget);
+
+      final korean = '가' * _serverMinLength;
+      await submitReset(tester, korean);
+      expect(_received, [('/auth/v1/user', korean)]);
+      expect(find.text(kPasswordTooShortMessage), findsNothing);
+      expect(find.text(_samePasswordMessage), findsOneWidget);
+    });
+
+    testWidgets('서버 설정이 앱보다 엄격해져도 서버의 영어 문장이 그대로 뜨지 않는다', (tester) async {
+      // 가입 화면의 같은 테스트와 같은 이유다 — 서버의 길이 거절을 한국어로 바꾸는 길을 지킨다.
+      _stricterServerMinLength = _serverMinLength + 2;
+      final password = _password(_serverMinLength + 1);
+      await submitReset(tester, password);
+
+      expect(_received, [('/auth/v1/user', password)]);
+      expect(find.textContaining('Password should be'), findsNothing);
+      expect(find.text(kPasswordTooShortMessage), findsOneWidget);
     });
   });
 }

@@ -72,6 +72,12 @@ class _AuthScreenState extends State<AuthScreen> {
       setState(() => _error = emailErr);
       return;
     }
+    // 가입: 서버가 거절할 길이는 보내지 않고 여기서 거른다 — 재설정 화면과 같은 규칙 (#88).
+    // 로그인은 거르지 않는다 — 이미 있는 비밀번호가 맞는지는 서버만 안다.
+    if (!_isLogin && isPasswordTooShort(pw)) {
+      setState(() => _error = kPasswordTooShortMessage);
+      return;
+    }
     setState(() { _loading = true; _error = null; });
     try {
       if (_isLogin) {
