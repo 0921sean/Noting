@@ -249,6 +249,17 @@ class SupabaseService {
     // todo_time_records는 ON DELETE CASCADE로 자동 삭제
   }
 
+  /// 할 일 여러 개를 **요청 한 번**으로 지운다 — 불러오기의 '되돌리기'(#90).
+  ///
+  /// deleteTodo를 N번 부르면 중간에 끊겼을 때 일부만 지워진 목록이 남는다. 한 요청이면
+  /// 전부 지워지거나 전부 남는다. 이미 없는 id는 그냥 지나간다.
+  /// 시간 기록은 deleteTodo와 같이 ON DELETE CASCADE로 따라 지워진다 — 그래서 부르는 쪽
+  /// (`undoTemplateCopy`)이 시간 기록이 달린 할 일을 미리 걸러서 넘긴다.
+  static Future<void> deleteTodosBatch(List<int> ids) async {
+    if (ids.isEmpty) return;
+    await _db.from('noting_todos').delete().inFilter('id', ids);
+  }
+
   static Future<void> importNote(Map<String, dynamic> map) async {
     final existing = await _db
         .from('noting_notes')

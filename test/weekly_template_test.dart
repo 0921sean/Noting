@@ -1,7 +1,10 @@
-// '지난주 같은 요일 불러오기'(#44) — 네트워크 없이 도는 테스트.
+// 다른 날의 이름 불러오기 — '지난주 같은 요일'(#44)과 '어제'(#90). 네트워크 없이 도는 테스트.
 //
 // 실제 Supabase는 건드리지 않는다. 읽기·쓰기는 아래 가짜 DB가 대신하고,
 // **일부러 행을 뒤집어 돌려준다** — 호출부가 반환 순서에 기대면 여기서 깨진다(#35).
+//
+// 어제 불러오기를 끝까지 돌리는 것(되돌리기 · 계측)은 template_flow_test, 밀린 할 일 가져오기와
+// 누르는 순서는 overdue_pull_test가 본다. 여기는 날짜 · 출처 고르기 · 버튼에 적는 말이다.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:noting/models/todo.dart';
@@ -94,6 +97,158 @@ void main() {
     test('시각이 붙어 있어도 날짜만 본다', () {
       expect(lastWeekSameWeekday(DateTime(2026, 12, 11, 23, 59)),
           DateTime(2026, 12, 4));
+    });
+  });
+
+  group('dayBefore — 하루 전', () {
+    test('2년치 날짜 전부에서 정확히 하루 전이다', () {
+      for (int i = 0; i < 731; i++) {
+        final day = DateTime(2026, 1, 1 + i);
+        final prev = dayBefore(day);
+        final gap = DateTime.utc(day.year, day.month, day.day)
+            .difference(DateTime.utc(prev.year, prev.month, prev.day));
+        expect(gap.inDays, 1, reason: '$day');
+      }
+    });
+
+    test('월 · 연 경계와 윤년을 넘는다', () {
+      expect(dayBefore(DateTime(2026, 12, 1)), DateTime(2026, 11, 30));
+      expect(dayBefore(DateTime(2027, 1, 1)), DateTime(2026, 12, 31));
+      expect(dayBefore(DateTime(2028, 3, 1)), DateTime(2028, 2, 29));
+      expect(dayBefore(DateTime(2027, 3, 1)), DateTime(2027, 2, 28));
+    });
+
+    test('시각이 붙어 있어도 날짜만 본다', () {
+      expect(dayBefore(DateTime(2026, 12, 23, 0, 5)), DateTime(2026, 12, 22));
+    });
+  });
+
+  group('출처', () {
+    test('출처마다 읽는 날짜 — 어제는 하루 전, 지난주는 7일 전', () {
+      final wed = DateTime(2026, 12, 23);
+      expect(templateSourceDate(wed, TemplateSource.yesterday),
+          DateTime(2026, 12, 22));
+      expect(templateSourceDate(wed, TemplateSource.lastWeek),
+          DateTime(2026, 12, 16));
+    });
+
+    test('요일별 기본 출처는 1단계 결과 그대로다 — 일곱 요일 모두 어제', () {
+      // 이슈 #90에 먼저 적어 둔 규칙(이름 불러오기 조작 수 중앙값 → 평균)으로 고른 것이다.
+      // 창업자 기록 2026-07-07 ~ 12-11, 어제 / 7일 전의 중앙값(평균):
+      //   월 9.5(9.7) / 10.0(9.9)  화 8.0(7.2) / 9.0(8.2)  수 7.0(7.1) / 9.0(8.7)
+      //   목 6.0(6.2) / 7.0(6.7)   금 5.0(5.0) / 5.0(5.5)  토 5.5(6.1) / 7.0(6.3)
+      //   일 6.0(6.5) / 7.0(7.3)
+      // 표를 바꾸면 이 테스트도 같이 바꾼다 — 숫자를 다시 보라는 뜻으로 둔 것이다.
+      expect(kDefaultTemplateSourceByWeekday, {
+        DateTime.monday: TemplateSource.yesterday,
+        DateTime.tuesday: TemplateSource.yesterday,
+        DateTime.wednesday: TemplateSource.yesterday,
+        DateTime.thursday: TemplateSource.yesterday,
+        DateTime.friday: TemplateSource.yesterday,
+        DateTime.saturday: TemplateSource.yesterday,
+        DateTime.sunday: TemplateSource.yesterday,
+      });
+    });
+
+    test('어느 날짜를 넣어도 기본 출처가 나온다(요일 일곱이 다 표에 있다)', () {
+      for (int i = 0; i < 14; i++) {
+        final day = DateTime(2026, 12, 14 + i);
+        expect(defaultTemplateSource(day),
+            kDefaultTemplateSourceByWeekday[day.weekday]);
+      }
+    });
+  });
+
+  group('pickEmptyDaySource — 빈 날 버튼은 하나만', () {
+    final wed = DateTime(2026, 12, 23);
+    final tue = DateTime(2026, 12, 22);
+    final lastWed = DateTime(2026, 12, 16);
+    TemplateSource? pick(Set<DateTime> daysWithTodos) =>
+        pickEmptyDaySource(wed, daysWithTodos.contains);
+
+    test('기본 출처의 날에 할 일이 있으면 그 출처다', () {
+      expect(pick({tue}), TemplateSource.yesterday);
+      expect(pick({tue, lastWed}), TemplateSource.yesterday);
+    });
+
+    test('기본 출처의 날이 비었으면 다른 출처로 넘어간다', () {
+      expect(pick({lastWed}), TemplateSource.lastWeek);
+    });
+
+    test('둘 다 비었으면 버튼이 없다', () {
+      expect(pick({}), isNull);
+      // 엉뚱한 날에 할 일이 있는 것은 소용없다.
+      expect(pick({DateTime(2026, 12, 21), DateTime(2026, 12, 15)}), isNull);
+    });
+
+    test('고른 출처의 날에는 언제나 할 일이 있다 — 눌러서 "없어요"가 뜨는 버튼은 안 나온다', () {
+      for (int i = 0; i < 60; i++) {
+        final day = DateTime(2026, 11, 1 + i);
+        // 사흘에 한 번꼴로 할 일이 있는 달력.
+        bool has(DateTime d) => d.day % 3 == 0;
+        final source = pickEmptyDaySource(day, has);
+        if (source == null) {
+          expect(has(dayBefore(day)), isFalse, reason: '$day');
+          expect(has(lastWeekSameWeekday(day)), isFalse, reason: '$day');
+        } else {
+          expect(has(templateSourceDate(day, source)), isTrue, reason: '$day');
+        }
+      }
+    });
+  });
+
+  group('templateSourceLabel — 버튼에 출처 날짜를 적는다', () {
+    final today = DateTime(2026, 12, 23); // 수요일
+    String label(DateTime date, TemplateSource source) =>
+        templateSourceLabel(date: date, source: source, today: today);
+
+    test('오늘을 보고 있으면 어제 · 그 날짜 · 요일', () {
+      expect(label(today, TemplateSource.yesterday), '어제(12/22 화)');
+    });
+
+    test('지난주는 요일 이름과 그 날짜', () {
+      expect(label(today, TemplateSource.lastWeek), '지난주 수요일(12/16)');
+    });
+
+    test("오늘이 아닌 날을 보고 있으면 '어제'가 아니라 '전날'이다", () {
+      // 내일 목록을 미리 짜는 중이면 그 하루 전은 오늘이다 — '어제'라고 적으면 틀린다.
+      expect(label(DateTime(2026, 12, 24), TemplateSource.yesterday),
+          '전날(12/23 수)');
+      expect(label(DateTime(2026, 12, 20), TemplateSource.yesterday),
+          '전날(12/19 토)');
+    });
+
+    test('시각이 붙은 오늘도 오늘이다', () {
+      expect(
+          templateSourceLabel(
+              date: DateTime(2026, 12, 23),
+              source: TemplateSource.yesterday,
+              today: DateTime(2026, 12, 23, 23, 59)),
+          '어제(12/22 화)');
+    });
+
+    test('월 · 연 경계', () {
+      final newYear = DateTime(2027, 1, 1);
+      expect(
+          templateSourceLabel(
+              date: newYear, source: TemplateSource.yesterday, today: newYear),
+          '어제(12/31 목)');
+      expect(
+          templateSourceLabel(
+              date: newYear, source: TemplateSource.lastWeek, today: newYear),
+          '지난주 금요일(12/25)');
+    });
+
+    test('적힌 날짜는 실제로 읽는 날짜와 같다 — 한 달 내내', () {
+      for (int i = 0; i < 31; i++) {
+        final day = DateTime(2026, 12, 1 + i);
+        for (final source in TemplateSource.values) {
+          final from = templateSourceDate(day, source);
+          expect(templateSourceLabel(date: day, source: source, today: day),
+              contains('${from.month}/${from.day}'),
+              reason: '$day $source');
+        }
+      }
     });
   });
 
@@ -330,6 +485,32 @@ void main() {
 
       await expectLater(run(db), throwsStateError);
       expect(db.creates, isEmpty);
+    });
+
+    test('어제를 출처로 주면 하루 전에서만 읽는다 — 같은 함수, 날짜만 다르다 (#90)', () async {
+      final db = seeded()
+        ..rows['2026-12-10'] = [
+          _todo('근무', id: 20, order: 0, done: true, date: '2026-12-10'),
+          _todo('독서', id: 21, order: 1, date: '2026-12-10'),
+        ];
+      final yesterdayKey =
+          _key(templateSourceDate(viewing, TemplateSource.yesterday));
+      final result = await copyTodosFromDate(
+        sourceKey: yesterdayKey,
+        targetKey: targetKey,
+        readTodosForDate: db.read,
+        createTodosBatch: db.create,
+      );
+
+      expect(yesterdayKey, '2026-12-10');
+      expect(db.reads.toSet(), {'2026-12-10', '2026-12-11'});
+      expect(result.created.map((t) => t.text), ['근무', '독서']);
+      expect(result.created.every((t) => !t.done), isTrue);
+      // 지난주 같은 요일의 할 일은 섞이지 않는다.
+      expect(result.created.map((t) => t.text), isNot(contains('헬스')));
+      // 원본 날짜는 그대로다.
+      expect(db.rows['2026-12-10']!.map((t) => t.id), [20, 21]);
+      expect(db.rows['2026-12-10']!.map((t) => t.done), [true, false]);
     });
   });
 }
