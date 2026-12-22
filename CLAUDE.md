@@ -150,7 +150,7 @@ lib/
 │   ├── supabase_service.dart # CRUD (notes/todos/time_records)
 │   ├── category_service.dart # 카테고리 (클라우드, 마이그레이션 포함)
 │   ├── classifier_service.dart # Anthropic 호출 (Edge Function 거침)
-│   ├── notification_service.dart # 4종 알림 + payload→source 매핑
+│   ├── notification_service.dart # 4종 알림 + payload→source 매핑. ⚠️ 알림 ID를 새로 쓰면 _idsInUse에도 넣는다 — 안 넣으면 앱을 켤 때 지워진다(cancelStaleScheduled, #88)
 │   └── analytics_service.dart # PostHog HTTP 직접 호출 — 나가는 길은 _send 하나, 설정에서 끄면 그 첫 줄에서 전부 막힌다
 ├── utils/
 │   ├── coach_mark.dart       # showcaseview 헬퍼 (Builder 감싸기 주의)
@@ -159,7 +159,7 @@ lib/
 │   ├── one_line_parser.dart  # 한 줄 문장 → 이름 + 시각. 기기 안 규칙만(import 없음), 오전/오후를 추측하지 않는다
 │   ├── one_line_plan.dart    # 겹침 정리(짧은 쪽이 긴 쪽을 자른다) + 저장 계획
 │   ├── one_line_save.dart    # 위 계획을 저장 (같은 이름 할 일에 붙임, 시간 기록은 한 번에 insert)
-│   ├── password_rule.dart    # 비밀번호 최소 길이(8 — Supabase 설정값의 기록) + 안내 문구. 가입 · 재설정 화면이 같이 쓴다
+│   ├── password_rule.dart    # 비밀번호 최소 길이(8 — Supabase 설정값의 기록) + 안내 문구 + 서버에 보내기 전 미리 거르기. 가입 · 재설정 화면이 같이 쓴다
 │   └── planner_colors.dart
 └── models/                   # Note/Todo/TimeRecord/NoteGroup
 
