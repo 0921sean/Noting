@@ -34,10 +34,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       setState(() => _error = '비밀번호가 일치하지 않아요');
       return;
     }
-    // 서버에 보내기 전에 미리 거르는 길이. 서버가 받는 길이(kPasswordMinLength)보다 느슨해서
-    // 6~7자는 여기를 지나 서버에서 거절된다 — 그때도 같은 문구가 뜬다(아래 catch).
-    // #83은 문구만 맞췄고 이 숫자는 그대로 뒀다. 바꾸면 test/password_copy_test.dart가 알려 준다.
-    if (pw.length < 6) {
+    // 서버가 거절할 길이는 보내지 않고 여기서 거른다 — 안내 문구 · 서버와 같은 숫자다 (#88).
+    // 전에는 6자 미만만 걸러서 6~7자가 서버까지 갔다가 거절됐다. 그때 뜨던 문구도 이것이다.
+    if (isPasswordTooShort(pw)) {
       setState(() => _error = kPasswordTooShortMessage);
       return;
     }
