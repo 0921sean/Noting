@@ -138,6 +138,7 @@ lib/
 ├── config.dart               # GITIGNORE. API 키들.
 ├── screens/
 │   ├── auth_screen.dart      # 로그인/가입 (세그먼티드 탭 UI)
+│   ├── signup_source_question.dart # 가입 직후 한 번 묻는 '어디서 알게 되셨나요'(#93) — auth_screen의 가입 분기에서만 뜬다. 묻는 조건은 shouldAskSignupSource, 답은 signup_source 이벤트
 │   ├── home_screen.dart      # 메모 탭 + 모드 토글 + 회상 카드
 │   ├── todo_screen.dart      # 투두 탭 + 주간 캘린더 + 타이머
 │   ├── todo_import_menu.dart # 가져오기 메뉴(밀린 할 일 / 지난주 같은 요일) + 빈 날 버튼
