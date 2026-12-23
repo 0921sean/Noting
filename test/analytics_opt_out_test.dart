@@ -67,6 +67,8 @@ void main() {
         AnalyticsService.plannerShareResult(ShareResultStatus.unavailable),
     'time_recorded': () => AnalyticsService.timeRecorded(
         source: TimeRecordSource.timer, minutes: 30),
+    'signup_source': () =>
+        AnalyticsService.signupSource(SignupSource.sharedImage),
     'ai_classify_used': () =>
         AnalyticsService.aiClassifyUsed(success: true, notesCount: 3),
     'template_applied': () =>

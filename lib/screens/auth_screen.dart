@@ -1,10 +1,11 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Completer, unawaited;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/analytics_service.dart';
 import '../utils/password_rule.dart';
 import 'home_screen.dart';
 import 'reset_password_screen.dart';
+import 'signup_source_question.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -19,6 +20,8 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isLogin = true;
   bool _loading = false;
   String? _error;
+  // 가입 직후 문항(#93)이 떠 있는 동안에만 있다. 답하거나 건너뛰면 끝나고 null로 돌아간다.
+  Completer<void>? _sourceQuestion;
 
   static const _redirectUrl = 'io.supabase.noting://login-callback/';
 
@@ -43,6 +46,8 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
+    // 문항이 뜬 채 화면이 바뀌면(메일의 링크로 돌아온 경우) 기다리던 _submit을 놓아준다.
+    if (_sourceQuestion?.isCompleted == false) _sourceQuestion!.complete();
     _emailCtrl.dispose();
     _pwCtrl.dispose();
     super.dispose();
@@ -84,13 +89,15 @@ class _AuthScreenState extends State<AuthScreen> {
         await Supabase.instance.client.auth
             .signInWithPassword(email: email, password: pw);
       } else {
-        await Supabase.instance.client.auth.signUp(
+        final res = await Supabase.instance.client.auth.signUp(
           email: email,
           password: pw,
           emailRedirectTo: _redirectUrl,
         );
         // 가입 이벤트는 메일 확인 전이라도 발송 (가입 의도 자체를 추적)
         unawaited(AnalyticsService.signUp());
+        // 가입 직후 한 번만 '어디서 알게 되셨나요'를 묻는다 (#93). 로그인 분기에는 없다.
+        await _askSignupSourceOnce(res);
       }
       if (!mounted) return;
       // 이메일 인증이 켜져 있으면 signUp 직후엔 세션이 없다.
@@ -122,6 +129,28 @@ class _AuthScreenState extends State<AuthScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// 가입 직후 문항을 띄우고, 답하거나 건너뛸 때까지 기다린다 (#93).
+  ///
+  /// **던지지 않는다.** 여기서 난 예외가 [_submit]의 catch로 가면 가입이 됐는데도
+  /// "오류가 발생했어요"가 뜬다. 띄울지 말지는 [shouldAskSignupSource]가 정한다.
+  Future<void> _askSignupSourceOnce(AuthResponse res) async {
+    try {
+      if (!await shouldAskSignupSource(res) || !mounted) return;
+      final asked = Completer<void>();
+      setState(() => _sourceQuestion = asked);
+      await asked.future;
+    } catch (_) {
+      // 문항은 없어도 되는 것이다 — 가입 흐름을 그대로 잇는다.
+    }
+  }
+
+  void _closeSourceQuestion() {
+    final asked = _sourceQuestion;
+    if (asked == null) return;
+    setState(() => _sourceQuestion = null);
+    if (!asked.isCompleted) asked.complete();
   }
 
   Future<void> _forgotPassword() async {
@@ -173,6 +202,15 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    // 가입 직후 문항 (#93). 새 화면을 쌓지 않고 이 화면 안에서 바꿔 보여 준다 — 문항이 떠 있는
+    // 동안 메일의 링크로 돌아와도 initState의 pushReplacement가 전과 똑같이 이 화면을 갈아 낀다.
+    if (_sourceQuestion != null) {
+      return Scaffold(
+        body: SafeArea(
+          child: SignupSourceQuestion(onDone: _closeSourceQuestion),
+        ),
+      );
+    }
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
