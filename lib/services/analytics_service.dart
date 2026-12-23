@@ -242,4 +242,41 @@ class AnalyticsService {
         'skipped': skipped,
         'entry': entry,
       });
+
+  // ── 가입 경로 (#93) ─────────────────────────────────────────────────────
+  // 채점표 이벤트지만 파일 끝에 둔다 — 위쪽 줄 번호를 docs/legal/consistency-check.md가
+  // 방침 문장의 근거로 적고 있어서, 가운데에 끼워 그 번호들을 밀지 않으려고.
+
+  /// 가입 직후 한 문항의 답. 채점표 넷째 지표 "공유 이미지를 보고 설치"(6.1절)와 접는 기준
+  /// K5(6.2절)는 이 이벤트의 `source`가 `shared_image`인 수다.
+  ///
+  /// 건너뛴 것도 `skipped`로 보낸다 — 안 물어본 가입(이 이벤트 없음)과 구분하려고.
+  /// 다른 이벤트와 똑같이 [_send]를 지나므로 '사용 통계 보내기'를 끄면 나가지 않는다.
+  static Future<void> signupSource(SignupSource source) =>
+      _send('signup_source', props: {'source': source.wire});
+}
+
+/// 가입 직후 문항 "Noting을 어디서 알게 되셨나요?"의 답 — `signup_source`의 `source` 속성 (#93).
+///
+/// PostHog에 나가는 문자열은 [wire]다. enum 이름을 그대로 쓰지 않고 따로 적은 이유: 이름을
+/// 다듬다가(`sharedImage` 등) PostHog에서 거르는 값이 조용히 바뀌지 않게.
+/// 값은 이 다섯뿐이고 직접 적는 칸은 없다 — 고른 것 말고는 아무것도 나가지 않는다.
+enum SignupSource {
+  /// 지인 소개
+  friend('friend'),
+
+  /// 인스타그램 스토리 · 공유된 플래너 이미지 — K5가 세는 답
+  sharedImage('shared_image'),
+
+  /// 플레이스토어 · 검색
+  search('search'),
+
+  /// 기타
+  other('other'),
+
+  /// 고르지 않고 건너뜀 (뒤로 가기 포함)
+  skipped('skipped');
+
+  const SignupSource(this.wire);
+  final String wire;
 }
