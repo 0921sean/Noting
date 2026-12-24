@@ -43,6 +43,7 @@ Anthropic 키 보호 목적으로만 Edge Function 거침.
 ## ⛔ 불변 제약 (UI/셸 작업 시 반드시 지킴)
 
 - **플래너 출력은 100% 불변.** `planner_screen.dart`·`utils/planner_colors.dart`·`Todo`/`TimeRecord` 필드는 UI/테마 리팩터로도 건드리지 않는다(공유 플래너는 앱 테마를 안 읽고 색을 하드코딩 — 테마 바꿔도 출력 그대로). 딸려 바뀔 위험 있으면 먼저 경고.
+  - **예외 하나(리드 결정 2026-12-25, #95) — 스토리용 형식은 별도 추가 출력(원본 불변 증명 필수).** 규칙을 푼 것이 아니다: 원본 공유 출력은 여전히 바이트/픽셀 동일이어야 하고, 플래너 화면 · 공유를 건드린 PR은 `scripts/planner_invariance.sh`의 변경 전후 대조(다른 픽셀 0)를 붙인다. 스토리용은 원본 그림을 줄여 얹은 다른 그림이다(`lib/utils/story_share.dart`) — `planner_colors.dart` · `Todo`/`TimeRecord`는 그대로 무접촉, `planner_screen.dart`는 진입점에 필요한 최소 변경만.
 - **메모 데이터·랜덤 회상 로직은 삭제 금지(강등만).** → **2026-11-01 강등 완료**: `lib/feature_flags.dart`의 `kMemoEnabled = false`로 UI만 숨겼다. **코드와 Supabase 데이터(친구 메모 포함)는 그대로 둔다** — 지우지 말 것. 플래그를 `true`로 되돌리면 즉시 복귀한다.
   - ⚠️ 되살릴 땐 `home_screen` 카테고리 핸들러·`note_detail`의 비동기 경합 결함이 **같이 살아난다** (특히 `_reorderCategory`는 카테고리 소실 가능). PROGRESS.md "메모를 다시 켤 경우" 절과 [Epic #23](https://github.com/0921sean/Noting/issues/23) 종료 코멘트 참조.
 
@@ -160,6 +161,8 @@ lib/
 │   ├── one_line_parser.dart  # 한 줄 문장 → 이름 + 시각. 기기 안 규칙만(import 없음), 오전/오후를 추측하지 않는다
 │   ├── one_line_plan.dart    # 겹침 정리(짧은 쪽이 긴 쪽을 자른다) + 저장 계획
 │   ├── one_line_save.dart    # 위 계획을 저장 (같은 이름 할 일에 붙임, 시간 기록은 한 번에 insert)
+│   ├── story_share.dart      # 플래너 공유의 '스토리용' 형식(#95) — 원본 그림을 줄여 1080×1920 안전영역에 넣고 ▶ Noting. 원본 형식은 이 파일을 안 지난다. 설명은 docs/STORY_SHARE.md
+│   ├── story_layout.dart     # 위 형식의 배치 계산(순수 함수) — tool/render_daily도 같이 쓴다
 │   ├── password_rule.dart    # 비밀번호 최소 길이(8 — Supabase 설정값의 기록) + 안내 문구 + 서버에 보내기 전 미리 거르기. 가입 · 재설정 화면이 같이 쓴다
 │   └── planner_colors.dart
 └── models/                   # Note/Todo/TimeRecord/NoteGroup
@@ -174,6 +177,8 @@ docs/OPENCLAW_WRITE_PATH.md   # 외부 비서 읽기/쓰기 경로 (openclaw 스
 scripts/render_daily.sh       # 하루 플래너 공유 이미지를 폰 없이 뽑기 (PNG + 스토리용 JPEG)
 tool/render_daily/            # 위 스크립트의 본체 — PlannerScreen을 그대로 띄워 찍는다 (앱에는 안 들어감)
 docs/RENDER_DAILY.md          # 위 도구 설명서 (왜 flutter test가 아닌지, 확인한 것·못 한 것)
+scripts/planner_invariance.sh # 원본 공유 출력이 그대로인지 — 기준 커밋과 작업 트리에서 같은 하루 셋을 그려 바이트 · 픽셀 대조(#95). 불변 제약의 증명 도구
+docs/STORY_SHARE.md           # 스토리용 형식 설명서 — 배치 수치 · 캡처(맥 렌더) · 원본 불변 대조 결과(docs/story_share/)
 scripts/capture_one_line.sh   # 한 줄 입력 화면을 폰 없이 찍기 (같은 방법, 본체는 tool/one_line_capture/) → docs/one_line_input/
 docs/research/scripts/yesterday_ops.py # '불러온 뒤 실제 하루가 되기까지의 조작 수' 재기(#90) — 읽기 전용 뷰, 출력은 숫자뿐, --selftest
 docs/research/2026-12-23_yesterday_load_ops.md # 위 스크립트의 결과 — 먼저 적어 둔 합격선 불합격, '어제 불러오기'는 기각(안 만든다). 구현은 닫힌 PR #91 · 브랜치 feat/#90에만 있다
