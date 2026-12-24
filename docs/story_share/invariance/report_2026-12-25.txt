@@ -1,0 +1,28 @@
+# 원본 공유 출력 대조 — 2026-12-25 02:13 KST
+기준: origin/main (a2b513c7a2e632d9c9437ea6a95f5f5800f1d2f6)
+지금: feat/#95 (073e1c1f623cbe4bd8c52a7083d35e6fa50b8ecd)
+Flutter: Flutter 3.44.2 • channel stable • https://github.com/flutter/flutter.git
+방법: 양쪽에서 scripts/render_daily.sh --json <입력> → planner_YYYYMMDD.png (1125×2001)
+
+## docs/render_daily/sample_day.json
+  planner_20261211.png
+  기준 sha256  360af94c6e17c7543576392d9d6369f8a35f280d42eb099088a1f6ffbd7a08de  (89223 bytes)
+  지금 sha256  360af94c6e17c7543576392d9d6369f8a35f280d42eb099088a1f6ffbd7a08de  (89223 bytes)
+  바이트: 같음 · 다른 픽셀: 0 / 2251125
+
+## docs/story_share/invariance/day_empty.json
+  planner_20261220.png
+  기준 sha256  54b863167cc1f71db58189d3a4b78f724b98d90e54eecbb2e75e65130d6f7883  (44905 bytes)
+  지금 sha256  54b863167cc1f71db58189d3a4b78f724b98d90e54eecbb2e75e65130d6f7883  (44905 bytes)
+  바이트: 같음 · 다른 픽셀: 0 / 2251125
+
+## docs/story_share/invariance/day_full.json
+  planner_20261209.png
+  기준 sha256  78853bdf7a093b7ffe34f230beac1918e579ec838c0e365eb914d4430c674765  (142151 bytes)
+  지금 sha256  78853bdf7a093b7ffe34f230beac1918e579ec838c0e365eb914d4430c674765  (142151 bytes)
+  바이트: 같음 · 다른 픽셀: 0 / 2251125
+
+## 대조군 — 서로 다른 날끼리는 다르다고 나와야 한다
+  planner_20261211.png ↔ planner_20261209.png: 다른 픽셀 154928
+
+결과: 원본 공유 출력 3장 모두 바이트 단위로 같다 (다른 픽셀 0).

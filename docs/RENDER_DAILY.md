@@ -6,6 +6,7 @@
 scripts/render_daily.sh 2026-12-13 out/            # 소유자 계정의 그 날짜
 scripts/render_daily.sh 2026-12-13 out/ --frame    # 스토리용 틀도 같이
 scripts/render_daily.sh --json docs/render_daily/sample_day.json out/   # DB 없이 파일로
+scripts/render_daily.sh 2026-12-13 out/ --app-story   # 앱의 '스토리용' 공유와 같은 그림도 같이 (#95)
 ```
 
 | 파일 | 크기 | 내용 |
@@ -13,6 +14,7 @@ scripts/render_daily.sh --json docs/render_daily/sample_day.json out/   # DB 없
 | `planner_YYYYMMDD.png` | 1125×2001 | 앱 공유 버튼이 만드는 것과 같은 그림. 파일 이름도 앱과 같다 |
 | `planner_YYYYMMDD_story.jpg` | 1080×1920 | 위 그림을 **자르지 않고** 스토리 크기에 맞춘 것 |
 | `planner_YYYYMMDD_story_framed.jpg` | 1080×1920 | `--frame`일 때만. 스토리용 틀(3절) |
+| `planner_YYYYMMDD_story_app.png` | 1080×1920 | `--app-story`일 때만. 앱의 '스토리용' 버튼이 내보내는 것과 같은 함수로 만든 그림(`▶ Noting` 포함) — [`STORY_SHARE.md`](STORY_SHARE.md) |
 
 걸리는 시간은 이 맥미니에서 6~15초다(2026-12-13 실측: 번들이 이미 있으면 5.7초 · 6.1초, 코드가 바뀐 뒤 첫 실행은 14.8초 · 15.4초). JPEG는 100~160KB로 인스타그램 한도(8MB)와 거리가 멀다. 같은 입력으로 두 번 돌리면 세 파일 모두 바이트 단위로 같다.
 
@@ -90,12 +92,14 @@ scripts/render_daily_compare.py 기기에서_받은.png out/planner_20261213.png
 
 기존 그림은 그대로 두고, 스토리에 올렸을 때의 문제 두 가지를 덜어 낸 **다른 형식 하나**다(소유자 결정 2026-12-12). 앱의 공유 버튼에는 넣지 않았다 — 별도 작업이다.
 
+> 2026-12-25 덧붙임(#95): 그 별도 작업이 들어갔다 — 앱의 플래너 화면에 '스토리용' 버튼이 생겼다([`STORY_SHARE.md`](STORY_SHARE.md)). 배치 계산은 이 틀과 같은 함수(`frameLayout`)를 쓰고, 앱 쪽은 아래에 `▶ Noting`을 얹는다. **이 `--frame` 출력은 바꾸지 않았다**(#57 뒤로 아래 중앙의 앱 이름은 없다 — 아래 셋째 · 넷째 줄의 '앱 이름 한 줄'은 그 전의 설명이다). 앱과 같은 그림이 필요하면 `--app-story`를 쓴다.
+
 - 원본을 1080×1920에 꽉 채우면 날짜 줄이 위쪽 250px 구역에, 시간표 마지막 줄이 아래쪽 340px 구역에 걸린다(`docs/research/2026-12-12_share_loop.md` 1.2절).
 - 틀은 그림 전체를 원본의 약 82% 크기(1125×2001 → 927×1649)로 줄여, **날짜 줄 위부터 시간표 끝까지**와 그 아래 앱 이름 한 줄이 y 250~1580 안에 들어오게 놓는다. 그림은 잘리지 않는다. 안전영역 밖으로 나가는 것은 흰 여백과 카드의 빈 아래쪽뿐이다.
 - 앱 이름은 `Noting` 한 줄, Samanco, 카드의 빈 아래 여백 가운데. 플래너 그림 자체에는 손대지 않고 줄인 그림 위에 얹는다.
 - "내용이 어디부터 어디까지인지"는 플래너의 여백 값을 옮겨 적지 않고 그려진 화면에서 잰다(글자와 시간표를 감싸는 사각형).
 
-안전영역 값(위 250 / 아래 340)은 지시서의 값이고 실제 인스타그램 화면에서 잰 것이 아니다(`docs/IMPOSSIBLE.md` 2026-12-12 5번). 값은 `tool/render_daily/story_layout.dart` 위쪽에 있다.
+안전영역 값(위 250 / 아래 340)은 지시서의 값이고 실제 인스타그램 화면에서 잰 것이 아니다(`docs/IMPOSSIBLE.md` 2026-12-12 5번). 값은 `lib/utils/story_layout.dart` 위쪽에 있다(#95에서 `tool/render_daily/`에서 옮겼다 — 앱의 스토리용 형식과 같이 쓴다).
 
 ## 4. 데이터 경로
 
@@ -129,7 +133,7 @@ scripts/render_daily_compare.py    # 두 그림 픽셀 대조 (실기기 확인�
 tool/render_daily/main.dart        # 엔진 안에서 도는 본체
 tool/render_daily/capture.dart     # 공유 영역 찾기 · 찍기 · 내용 테두리 재기
 tool/render_daily/day_data.dart    # JSON → PlannerScreen 입력
-tool/render_daily/story_layout.dart   # 스토리 배치 계산
+lib/utils/story_layout.dart        # 스토리 배치 계산 (앱의 스토리용 형식과 같이 쓴다 — #95)
 tool/render_daily/font_coverage.dart  # 글꼴에 있는 글자 읽기
 test/render_daily_test.dart
 docs/render_daily/sample_day.json  # 지어낸 하루
