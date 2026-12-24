@@ -13,11 +13,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:noting/models/time_record.dart';
 import 'package:noting/models/todo.dart';
 import 'package:noting/screens/planner_screen.dart';
+import 'package:noting/utils/story_layout.dart';
 
 import '../tool/render_daily/capture.dart';
 import '../tool/render_daily/day_data.dart';
 import '../tool/render_daily/font_coverage.dart';
-import '../tool/render_daily/story_layout.dart';
 
 Map<String, dynamic> _todo(int id, String text,
         {int order = 0,

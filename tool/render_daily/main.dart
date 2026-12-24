@@ -18,11 +18,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:noting/main.dart' show NotingApp;
 import 'package:noting/screens/planner_screen.dart';
+import 'package:noting/utils/story_layout.dart';
 
 import 'capture.dart';
 import 'day_data.dart';
 import 'font_coverage.dart';
-import 'story_layout.dart';
 
 const _samancoAsset = 'assets/fonts/BinggraeSamanco-Bold.otf';
 const _iconsAsset = 'fonts/MaterialIcons-Regular.otf';
