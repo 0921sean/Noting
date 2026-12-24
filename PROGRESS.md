@@ -326,7 +326,7 @@
 ## 최근 세션 로그 (최신이 위)
 - **2026-12-25** — 리드 지시: 플래너 공유에 '스토리용' 형식(시안 A) 추가(`PRODUCT_DIRECTION` 더하기 2번, K4 · K5의 전제). 이슈 #95, 브랜치 `feat/#95`, **PR #96 — 리뷰 대기(머지 안 함).** 버전 bump · 빌드 없음(Play 심사 중).
   - **한 일**: 배치 계산을 `tool/render_daily`에서 `lib/utils/story_layout.dart`로 옮김 → `lib/utils/story_share.dart`(원본 그림을 줄여 1080×1920에 놓고 `▶ Noting`) → 플래너 화면의 '스토리용' 버튼 + 이벤트 `format` → 테스트 23개 → `render_daily.sh --app-story`(앱과 같은 그림을 폰 없이) → `scripts/planner_invariance.sh`(원본 변경 전후 대조) → 문서(`STORY_SHARE.md` · `CLAUDE.md` 불변 제약 예외 한 줄 + 파일 인덱스 · `PRODUCT_DIRECTION` 4절 · 7절 Q8 · `RENDER_DAILY.md` · 대조표 G절 · 이 파일) → 캡처 두 장. 내용은 위 '다음 할 일' 첫 항목.
-  - **확인한 것**: 원본 공유 출력 3장이 main과 바이트까지 같다(위 항목). 로컬 `flutter analyze --no-fatal-infos` 115건 전부 info(main과 같은 수), `flutter test` 전체 **319개 통과 · 1개 건너뜀**(건너뛴 것은 플래그를 끈 상태를 보는 테스트 — `--dart-define=NOTING_STORY_SHARE=false`로 따로 돌려 통과). 변형 49개 중 48개 잡힘. 같은 입력을 두 번 그리면 스토리용 PNG도 바이트까지 같다.
+  - **확인한 것**: 원본 공유 출력 3장이 main과 바이트까지 같다(위 항목). 로컬 `flutter analyze --no-fatal-infos` 115건 전부 info(main과 같은 수), `flutter test` 전체 **319개 통과 · 1개 건너뜀**(건너뛴 것은 플래그를 끈 상태를 보는 테스트 — `--dart-define=NOTING_STORY_SHARE=false`로 따로 돌려 통과. **CI에도 이 '끈 상태' 단계를 하나 넣었다**(`ci.yml` 마지막 단계) — 손으로만 돌리는 테스트로 두지 않으려고). CI는 초록: 318 통과 · 2 건너뜀(하나는 CI의 빈 PostHog 키에서 원래 건너뛰는 전송 테스트). 변형 49개 중 48개 잡힘. 같은 입력을 두 번 그리면 스토리용 PNG도 바이트까지 같다.
   - **지시와 다르게 한 것 / 내가 정한 것**
     - **커밋 제목은 레포 형식(`[Type/#95] 내용`)을 따랐다.** 지시서에는 `[Feat] #N - 메시지`로 적혀 있었는데 그것은 이 레포에서 PR 제목 형식이다(`CONVENTION.md`).
     - **형식을 고르는 창 대신 버튼을 하나 더 놓았다**(지시: UI는 제안). **플래그는 기본 켜짐**으로 뒀다(규칙 4와 다름 — 위 '결정할 것').
