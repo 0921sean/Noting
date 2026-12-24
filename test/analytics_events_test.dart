@@ -114,15 +114,30 @@ void main() {
       }
     });
 
-    test('plannerShareResult는 결과마다 이벤트 하나를 속성 없이 보낸다', () async {
-      await AnalyticsService.plannerShareResult(ShareResultStatus.success);
-      await AnalyticsService.plannerShareResult(ShareResultStatus.dismissed);
-      await AnalyticsService.plannerShareResult(ShareResultStatus.unavailable);
+    test('plannerShareResult는 결과마다 이벤트 하나를 format 속성 하나만 달아 보낸다 (#95)',
+        () async {
+      for (final format in PlannerShareFormat.values) {
+        await AnalyticsService.plannerShareResult(ShareResultStatus.success,
+            format: format);
+        await AnalyticsService.plannerShareResult(ShareResultStatus.dismissed,
+            format: format);
+        await AnalyticsService.plannerShareResult(
+            ShareResultStatus.unavailable,
+            format: format);
+      }
       expect(sent, [
-        ['planner_shared', <String, Object>{}],
-        ['planner_share_dismissed', <String, Object>{}],
-        ['planner_share_unknown', <String, Object>{}],
+        ['planner_shared', {'format': 'original'}],
+        ['planner_share_dismissed', {'format': 'original'}],
+        ['planner_share_unknown', {'format': 'original'}],
+        ['planner_shared', {'format': 'story'}],
+        ['planner_share_dismissed', {'format': 'story'}],
+        ['planner_share_unknown', {'format': 'story'}],
       ]);
+    });
+
+    test('format 값은 original / story 둘뿐이다', () {
+      // PostHog에서 이 문자열로 거른다. 값을 바꾸거나 늘리면 여기서 걸린다.
+      expect(PlannerShareFormat.values.map((f) => f.wire), ['original', 'story']);
     });
 
     test('가로채는 구멍을 비우면 아무것도 받지 않는다', () async {

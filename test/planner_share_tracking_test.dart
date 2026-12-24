@@ -68,7 +68,9 @@ void main() {
     PathProviderPlatform.instance = _FakePathProvider(tempDir.path);
     events.clear();
     AnalyticsService.debugSink = (event, props) {
-      expect(props, isEmpty, reason: '$event 에는 속성이 없다');
+      // 이 파일이 누르는 것은 전부터 있던 공유 버튼(원본 형식)이다. 스토리용은
+      // planner_story_share_test.dart가 본다 (#95).
+      expect(props, {'format': 'original'}, reason: '$event 의 속성은 format 하나');
       events.add(event);
     };
   });
