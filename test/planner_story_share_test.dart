@@ -413,11 +413,12 @@ void main() {
       // 시간표 끝에서 틈 8만큼 아래에서 시작해 안전영역 아랫변에서 끝나는 칸 안.
       expect(top, greaterThanOrEqualTo(_sy(_content.bottom + _markGap).floor()));
       expect(bottom, lessThan(_safeBottom));
-      // 가로로는 한가운데(±3px).
-      expect((left + right) / 2, closeTo(_canvasW / 2, 3));
+      // 가로로는 한가운데. 가운데에 놓이는 것은 [▶ 칸 + 틈 + 글자]이고, ▶는 제 칸의 왼쪽
+      // 8/24(약 13px)를 비우고 그려지므로 칠해진 범위는 그만큼 오른쪽으로 치우쳐 보인다.
+      expect(left + right, closeTo(_canvasW + 13, 4));
       // ▶ + Noting — 글자 여섯만 있을 때(약 220px)보다 넓다.
-      expect(right - left, greaterThan(245), reason: '▶가 없다');
-      expect(right - left, lessThan(300));
+      expect(right - left, greaterThan(235), reason: '▶가 없다');
+      expect(right - left, lessThan(280));
     });
 
     testWidgets('워드마크는 칸보다 크면 칸에 맞춰 줄어든다 — 칸 밖으로 나가지 않는다',
@@ -448,11 +449,11 @@ void main() {
         return [left, top, right, bottom];
       }
 
-      // 넉넉한 칸 — 제 크기로 그려진다(테스트 글꼴에서 폭 약 256, 높이 약 39).
+      // 넉넉한 칸 — 제 크기로 그려진다(테스트 글꼴에서 칠해진 폭 약 243, 높이 약 36).
       const roomy = Rect.fromLTWH(20, 20, 360, 160);
       final natural = await inked(roomy, 3.0);
-      expect(natural[2] - natural[0], closeTo(256, 6));
-      expect(natural[3] - natural[1], closeTo(38, 4));
+      expect(natural[2] - natural[0], closeTo(243, 6));
+      expect(natural[3] - natural[1], closeTo(36, 4));
 
       // 낮은 칸(높이 20) · 좁은 칸(폭 100) — 같은 크기로 그리면 칸을 넘는다.
       for (final box in const [
@@ -465,15 +466,49 @@ void main() {
         expect(fitted[2], lessThanOrEqualTo(box.right.ceil()), reason: '$box');
         expect(fitted[1], greaterThanOrEqualTo(box.top.floor()), reason: '$box');
         expect(fitted[3], lessThanOrEqualTo(box.bottom.ceil()), reason: '$box');
-        // 가운데에 놓인다.
-        expect((fitted[0] + fitted[2]) / 2, closeTo(box.center.dx, 3));
+        // 가운데에 놓인다(가로는 ▶ 칸의 왼쪽 여백만큼 오른쪽으로 치우쳐 보인다 — 6px 안쪽).
+        expect((fitted[0] + fitted[2]) / 2, closeTo(box.center.dx, 6));
         expect((fitted[1] + fitted[3]) / 2, closeTo(box.center.dy, 3));
       }
     });
 
-    test('워드마크는 ▶ Noting이다', () {
+    testWidgets('워드마크의 ▶는 오른쪽을 가리키는 세모이고, 틈을 두고 글자가 이어진다',
+        (tester) async {
+      // ▶는 글꼴의 글리프가 아니라 윤곽으로 그린다 — 그래서 여기서도 네모가 아니라 세모로 나온다.
+      final bitmap = (await tester.runAsync(() async {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        canvas.drawRect(const Rect.fromLTWH(0, 0, 400, 200),
+            Paint()..color = const Color(0xFFFFFFFF));
+        paintStoryWordmark(canvas, const Rect.fromLTWH(20, 20, 360, 160), 3.0);
+        final image = await recorder.endRecording().toImage(400, 200);
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        return _Bitmap(400, 200, data!.buffer.asUint8List());
+      }))!;
+      // 세로줄마다 워드마크 색이 칠해진 높이.
+      int inkAt(int x) => [
+            for (var y = 0; y < 200; y++)
+              if (_near(bitmap.at(x, y), _wordmark, 40)) y
+          ].length;
+      final first = [for (var x = 0; x < 400; x++) x]
+          .firstWhere((x) => inkAt(x) > 0);
+
+      // ▶ 칸은 한 변 39px(13 × 3). 세모는 그 안에서 폭 약 17px, 왼쪽 변의 높이 약 20px.
+      expect(inkAt(first + 2), greaterThan(15), reason: '왼쪽이 세로로 긴 변');
+      expect(inkAt(first + 13), inInclusiveRange(1, 8),
+          reason: '오른쪽으로 갈수록 좁아진다');
+      expect(inkAt(first + 2), greaterThan(inkAt(first + 8)));
+      expect(inkAt(first + 8), greaterThan(inkAt(first + 13)));
+      // 세모가 끝난 뒤 글자가 시작하기 전까지는 비어 있다.
+      for (var x = first + 19; x <= first + 26; x++) {
+        expect(inkAt(x), 0, reason: '세모와 글자 사이 x=$x');
+      }
+      // 그 뒤에 글자(테스트 글꼴에서는 한 변 약 36px인 네모).
+      expect(inkAt(first + 34), greaterThan(30));
+    });
+
+    test('워드마크의 글자는 Noting, 색은 시안 A의 값', () {
       expect(kStoryWordmarkText, 'Noting');
-      expect(kStoryWordmarkIcon, Icons.play_arrow_rounded);
       expect(_rgb(kStoryWordmarkColor), _wordmark);
     });
 

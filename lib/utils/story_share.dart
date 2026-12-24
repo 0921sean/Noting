@@ -26,7 +26,7 @@ import 'story_layout.dart';
 const kStoryBackground = Color(0xFFFFFFFF);
 
 /// 워드마크 `▶ Noting`. ▶는 이 앱의 핵심 동작(시간 기록 시작)이라 그대로 쓴다.
-const kStoryWordmarkIcon = Icons.play_arrow_rounded;
+/// ▶는 글자가 아니라 윤곽으로 그린다([_playMark]).
 const kStoryWordmarkText = 'Noting';
 const kStoryWordmarkColor = Color(0xFF6B6A85);
 
@@ -154,53 +154,65 @@ Future<ui.Image> composeStoryImage(
 /// 테스트가 좁은 칸을 직접 줘서 본다.)
 @visibleForTesting
 void paintStoryWordmark(Canvas canvas, Rect box, double unit) {
-  TextPainter glyphs(TextSpan span) =>
-      TextPainter(text: span, textDirection: TextDirection.ltr)..layout();
-
-  // Icon 위젯이 글리프를 그리는 방식 그대로(줄 높이 1.0, 위아래 균등).
-  TextPainter icon(double u) => glyphs(TextSpan(
-        text: String.fromCharCode(kStoryWordmarkIcon.codePoint),
-        style: TextStyle(
-          inherit: false,
-          fontFamily: kStoryWordmarkIcon.fontFamily,
-          package: kStoryWordmarkIcon.fontPackage,
-          fontSize: _wordmarkIconSize * u,
-          height: 1.0,
-          leadingDistribution: TextLeadingDistribution.even,
-          color: kStoryWordmarkColor,
+  TextPainter name(double u) => TextPainter(
+        text: TextSpan(
+          text: kStoryWordmarkText,
+          style: TextStyle(
+            fontFamily: 'Samanco',
+            fontSize: _wordmarkFontSize * u,
+            fontWeight: FontWeight.w700,
+            color: kStoryWordmarkColor,
+            letterSpacing: _wordmarkLetterSpacing * u,
+          ),
         ),
-      ));
-  TextPainter name(double u) => glyphs(TextSpan(
-        text: kStoryWordmarkText,
-        style: TextStyle(
-          fontFamily: 'Samanco',
-          fontSize: _wordmarkFontSize * u,
-          fontWeight: FontWeight.w700,
-          color: kStoryWordmarkColor,
-          letterSpacing: _wordmarkLetterSpacing * u,
-        ),
-      ));
+        textDirection: TextDirection.ltr,
+      )..layout();
 
+  // ▶가 들어가는 정사각 칸 + 틈 + 글자. 폭 · 높이는 [u]에 비례한다(글자도 그렇다).
   var u = unit;
-  var mark = icon(u), word = name(u);
-  double width() => mark.width + _wordmarkIconGap * u + word.width;
-  double height() => math.max(mark.height, word.height);
+  var word = name(u);
+  double width() => (_wordmarkIconSize + _wordmarkIconGap) * u + word.width;
+  double height() => math.max(_wordmarkIconSize * u, word.height);
   final fit = math.min(box.width / width(), box.height / height());
   if (fit < 1) {
-    mark.dispose();
     word.dispose();
     u = unit * fit;
-    mark = icon(u);
     word = name(u);
   }
 
   final left = box.center.dx - width() / 2;
-  mark.paint(canvas, Offset(left, box.center.dy - mark.height / 2));
+  final side = _wordmarkIconSize * u;
+  canvas.drawPath(
+    _playMark(Rect.fromLTWH(left, box.center.dy - side / 2, side, side)),
+    Paint()
+      ..color = kStoryWordmarkColor
+      ..isAntiAlias = true,
+  );
   word.paint(
     canvas,
-    Offset(left + mark.width + _wordmarkIconGap * u,
+    Offset(left + (_wordmarkIconSize + _wordmarkIconGap) * u,
         box.center.dy - word.height / 2),
   );
-  mark.dispose();
   word.dispose();
+}
+
+/// [box](정사각) 안의 ▶ — 시안이 쓴 Material 아이콘 `play_arrow_rounded`의 윤곽(24×24 기준)이다.
+///
+/// 아이콘 글꼴의 글리프를 부르지 않고 직접 그리는 이유: 릴리스 빌드는 쓰이는 아이콘만 남기고
+/// 아이콘 글꼴을 줄인다. 이 글리프는 앱의 다른 곳에서 쓰지 않고, 위젯이 아닌 캔버스에서 부르는
+/// 길이 그 검사에 잡히는지는 릴리스 빌드를 해 봐야 안다(#95는 빌드 금지). 윤곽으로 그리면
+/// 글꼴과 무관해서 확인할 것이 남지 않는다.
+Path _playMark(Rect box) {
+  final k = box.width / 24;
+  double x(double v) => box.left + v * k;
+  double y(double v) => box.top + v * k;
+  return Path()
+    ..moveTo(x(8), y(6.82))
+    ..lineTo(x(8), y(17.18))
+    ..cubicTo(x(8), y(17.97), x(8.87), y(18.45), x(9.54), y(18.02))
+    ..lineTo(x(17.68), y(12.84))
+    ..cubicTo(x(18.3), y(12.45), x(18.3), y(11.55), x(17.68), y(11.15))
+    ..lineTo(x(9.54), y(5.98))
+    ..cubicTo(x(8.87), y(5.55), x(8), y(6.03), x(8), y(6.82))
+    ..close();
 }
