@@ -20,3 +20,13 @@ const bool kMemoEnabled = false;
 /// 코드를 고치지 않고 시험해 보려고 빌드 인자로 받는다:
 ///   flutter run --dart-define=NOTING_ONE_LINE_INPUT=true
 const bool kOneLineInputEnabled = bool.fromEnvironment('NOTING_ONE_LINE_INPUT');
+
+/// 플래너 공유의 '스토리용' 형식(#95) — 플래너 화면의 공유 버튼 옆에 '스토리용' 버튼을 둘지.
+///
+/// **기본 true.** 원본 공유 버튼과 그 출력은 이 값과 무관하게 전과 같다(바이트 단위).
+/// 꺼져 있으면 스토리용으로 들어가는 길 자체가 없다 — 코드를 고치지 않고 끌 수 있다:
+///   flutter build appbundle --dart-define=NOTING_STORY_SHARE=false
+/// 기본값을 false로 두려면 아래 `defaultValue`만 바꾸면 된다(테스트는 두 값 모두에서 돈다 —
+/// test/planner_story_share_test.dart).
+const bool kStoryShareEnabled =
+    bool.fromEnvironment('NOTING_STORY_SHARE', defaultValue: true);

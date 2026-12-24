@@ -182,12 +182,12 @@ class AnalyticsService {
   static Future<void> noteCreated() => _send('note_created');
   static Future<void> todoCreated() => _send('todo_created');
 
-  /// 공유 창이 닫힌 뒤, 그 결과에 맞는 이벤트를 보낸다 (#60).
-  ///
+  /// 공유 창이 닫힌 뒤, 그 결과에 맞는 이벤트를 보낸다 (#60). `format`(#95)은 파일 끝 참고.
   /// ⚠️ `planner_shared`의 뜻이 이 변경부터 달라진다. 전에는 공유 창을 띄우기만 해도
   /// (닫아도) 찍혔다. **이 변경이 들어간 빌드 앞뒤의 숫자를 이어서 보면 안 된다.**
-  static Future<void> plannerShareResult(ShareResultStatus status) =>
-      _send(plannerShareEvent(status));
+  static Future<void> plannerShareResult(ShareResultStatus status,
+          {required PlannerShareFormat format}) =>
+      _send(plannerShareEvent(status), props: {'format': format.wire});
 
   /// 공유 창 결과 → 이벤트 이름.
   ///  - success: 공유 창에서 앱을 **골랐다**. 그 앱 안에서 실제로 올렸는지는 OS가 알려 주지
@@ -278,5 +278,25 @@ enum SignupSource {
   skipped('skipped');
 
   const SignupSource(this.wire);
+  final String wire;
+}
+
+/// 플래너를 어떤 형식으로 공유했는지 — 공유 이벤트 3종(`planner_shared` ·
+/// `planner_share_dismissed` · `planner_share_unknown`)의 `format` 속성 (#95).
+///
+/// 파일 끝에 둔 이유는 [SignupSource]와 같다(위쪽 줄 번호를 밀지 않으려고). PostHog에 나가는
+/// 문자열은 [wire]다 — enum 이름을 다듬어도 거르는 값이 조용히 바뀌지 않게 따로 적었다.
+/// 값은 이 둘뿐이고, 그림이나 할 일 내용은 여전히 나가지 않는다.
+///
+/// ⚠️ 이 속성이 없는 이벤트는 #95 전 빌드가 보낸 것이다(그때는 원본 형식뿐이었다).
+/// 형식별로 셀 때 '속성 없음'을 `original`에 합쳐 읽는다.
+enum PlannerShareFormat {
+  /// 원본 — 1125×2001. #95 전과 같은 그림(바이트 단위로 같아야 한다)
+  original('original'),
+
+  /// 스토리용 — 1080×1920. 원본을 줄여 스토리 안전영역에 넣고 `▶ Noting`을 붙인 것
+  story('story');
+
+  const PlannerShareFormat(this.wire);
   final String wire;
 }

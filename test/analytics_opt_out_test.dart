@@ -59,12 +59,12 @@ void main() {
     'app_open': () => AnalyticsService.appOpen('direct'),
     'note_created': AnalyticsService.noteCreated,
     'todo_created': AnalyticsService.todoCreated,
-    'planner_shared': () =>
-        AnalyticsService.plannerShareResult(ShareResultStatus.success),
-    'planner_share_dismissed': () =>
-        AnalyticsService.plannerShareResult(ShareResultStatus.dismissed),
-    'planner_share_unknown': () =>
-        AnalyticsService.plannerShareResult(ShareResultStatus.unavailable),
+    'planner_shared': () => AnalyticsService.plannerShareResult(
+        ShareResultStatus.success, format: PlannerShareFormat.story),
+    'planner_share_dismissed': () => AnalyticsService.plannerShareResult(
+        ShareResultStatus.dismissed, format: PlannerShareFormat.original),
+    'planner_share_unknown': () => AnalyticsService.plannerShareResult(
+        ShareResultStatus.unavailable, format: PlannerShareFormat.story),
     'time_recorded': () => AnalyticsService.timeRecorded(
         source: TimeRecordSource.timer, minutes: 30),
     'signup_source': () =>

@@ -6,10 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../feature_flags.dart';
 import '../models/todo.dart';
 import '../models/time_record.dart';
 import '../services/analytics_service.dart';
 import '../utils/planner_colors.dart';
+import '../utils/story_share.dart';
 
 const _kBg = Color(0xFFF0EFF8);
 
@@ -37,7 +39,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
   final _plannerKey = GlobalKey();
   bool _saving = false;
 
-  Future<void> _exportImage() async {
+  // [format]을 주지 않으면 원본이다 — 원본 공유 버튼은 #95 전과 같은 호출로 같은 그림을 낸다.
+  Future<void> _exportImage(
+      [PlannerShareFormat format = PlannerShareFormat.original]) async {
     if (_saving) return;
     setState(() => _saving = true);
 
@@ -45,7 +49,12 @@ class _PlannerScreenState extends State<PlannerScreen> {
       final boundary = _plannerKey.currentContext!.findRenderObject()
           as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 3.0);
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      // 스토리용(#95)만 방금 찍은 그림을 줄여 1080×1920에 놓은 다른 그림을 내보낸다.
+      // 원본 형식은 [shared]가 곧 [image]다 — 이 줄을 지나도 내보내는 그림이 달라지지 않는다.
+      final shared = format == PlannerShareFormat.story
+          ? await composeStoryFromPlanner(image, boundary)
+          : image;
+      final bytes = await shared.toByteData(format: ui.ImageByteFormat.png);
       if (bytes == null || !mounted) return;
 
       if (kIsWeb) {
@@ -65,13 +74,15 @@ class _PlannerScreenState extends State<PlannerScreen> {
       final dir = await getTemporaryDirectory();
       final mm = widget.date.month.toString().padLeft(2, '0');
       final dd = widget.date.day.toString().padLeft(2, '0');
+      // 원본은 전과 같은 이름. 스토리용은 이름을 달리해, 연달아 공유해도 서로 덮어쓰지 않는다.
+      final suffix = format == PlannerShareFormat.story ? '_story' : '';
       final filePath =
-          '${dir.path}/planner_${widget.date.year}$mm$dd.png';
+          '${dir.path}/planner_${widget.date.year}$mm$dd$suffix.png';
       await File(filePath).writeAsBytes(bytes.buffer.asUint8List());
 
       // 공유 창을 닫기만 해도 planner_shared가 찍히던 것을 결과로 가른다 (#60)
       final result = await Share.shareXFiles([XFile(filePath)]);
-      AnalyticsService.plannerShareResult(result.status);
+      AnalyticsService.plannerShareResult(result.status, format: format);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -96,6 +107,21 @@ class _PlannerScreenState extends State<PlannerScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
+          // 스토리용 형식(#95). 원본 공유 버튼(아래)은 자리도 동작도 그대로 두고 그 왼쪽에 하나
+          // 더 놓았다 — 고르는 창을 끼우면 늘 쓰던 공유가 한 번 더 눌러야 하는 일이 된다.
+          if (kStoryShareEnabled && !_saving)
+            Tooltip(
+              message: '스토리용으로 공유',
+              child: TextButton.icon(
+                onPressed: () => _exportImage(PlannerShareFormat.story),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white54,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                icon: const Icon(Icons.ios_share_rounded, size: 16),
+                label: const Text('스토리용', style: TextStyle(fontSize: 13)),
+              ),
+            ),
           if (_saving)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),

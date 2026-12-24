@@ -3,6 +3,7 @@
 #
 #   scripts/render_daily.sh 2026-12-13 out/            # DB에서 그 날짜를 읽어 out/ 에
 #   scripts/render_daily.sh 2026-12-13 out/ --frame    # 스토리용 틀(안전영역 + "Noting")도 같이
+#   scripts/render_daily.sh 2026-12-13 out/ --app-story  # 앱의 '스토리용' 공유(#95)와 같은 그림도 같이
 #   scripts/render_daily.sh --json docs/render_daily/sample_day.json out/   # DB 없이 파일로
 #   scripts/render_daily.sh 2026-12-13 out/ --text-scale 1.15   # 폰의 글자 크기 설정이 기본이 아닐 때
 #
@@ -10,6 +11,7 @@
 #   planner_YYYYMMDD.png               1125×2001  앱 공유 버튼이 만드는 것과 같은 그림
 #   planner_YYYYMMDD_story.jpg         1080×1920  위 그림을 자르지 않고 스토리 크기에 맞춘 것
 #   planner_YYYYMMDD_story_framed.jpg  1080×1920  --frame 일 때만. 줄여서 안전영역에 넣고 앱 이름 한 줄
+#   planner_YYYYMMDD_story_app.png     1080×1920  --app-story 일 때만. 앱의 '스토리용' 버튼과 같은 함수로 만든 PNG
 #
 # 맥 전용이다(JPEG 변환에 sips). 자세한 설명은 docs/RENDER_DAILY.md.
 #
@@ -20,12 +22,13 @@ set -euo pipefail
 die() { echo "[render_daily] $*" >&2; exit 1; }
 # 상대 경로는 부른 사람이 서 있는 폴더 기준이다(아래에서 레포 루트로 옮겨 가기 전에 굳힌다).
 abspath() { case "$1" in /*) printf '%s\n' "$1" ;; *) printf '%s\n' "$PWD/$1" ;; esac; }
-usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
-DAY="" ; JSON="" ; OUT="" ; FRAME=0 ; TEXT_SCALE="1.0"
+DAY="" ; JSON="" ; OUT="" ; FRAME=0 ; APP_STORY=0 ; TEXT_SCALE="1.0"
 while [ $# -gt 0 ]; do
   case "$1" in
     --frame) FRAME=1 ;;
+    --app-story) APP_STORY=1 ;;
     --json) [ $# -ge 2 ] || usage; JSON="$2"; shift ;;
     --text-scale) [ $# -ge 2 ] || usage; TEXT_SCALE="$2"; shift ;;
     -h|--help) usage ;;
@@ -108,7 +111,7 @@ fi
 STAGE="$WORK/stage"
 rm -rf "$STAGE"; mkdir -p "$STAGE"
 RENDER_DAILY_INPUT="$JSON" RENDER_DAILY_OUT="$STAGE" RENDER_DAILY_ROBOTO="$ROBOTO" \
-RENDER_DAILY_FRAME="$FRAME" RENDER_DAILY_TEXT_SCALE="$TEXT_SCALE" \
+RENDER_DAILY_FRAME="$FRAME" RENDER_DAILY_APP_STORY="$APP_STORY" RENDER_DAILY_TEXT_SCALE="$TEXT_SCALE" \
   "$TESTER" --non-interactive --disable-vm-service \
     --packages=.dart_tool/package_config.json \
     --flutter-assets-dir="$BUNDLE" "$BUNDLE/kernel_blob.bin" \

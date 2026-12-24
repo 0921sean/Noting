@@ -18,11 +18,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:noting/main.dart' show NotingApp;
 import 'package:noting/screens/planner_screen.dart';
+import 'package:noting/utils/story_layout.dart';
+import 'package:noting/utils/story_share.dart';
 
 import 'capture.dart';
 import 'day_data.dart';
 import 'font_coverage.dart';
-import 'story_layout.dart';
 
 const _samancoAsset = 'assets/fonts/BinggraeSamanco-Bold.otf';
 const _iconsAsset = 'fonts/MaterialIcons-Regular.otf';
@@ -64,6 +65,7 @@ Future<void> _run() async {
   final outDir = Directory(_env('RENDER_DAILY_OUT'));
   final roboto = _env('RENDER_DAILY_ROBOTO');
   final framed = Platform.environment['RENDER_DAILY_FRAME'] == '1';
+  final appStory = Platform.environment['RENDER_DAILY_APP_STORY'] == '1';
   final textScale =
       double.tryParse(Platform.environment['RENDER_DAILY_TEXT_SCALE'] ?? '') ??
           1.0;
@@ -117,6 +119,16 @@ Future<void> _run() async {
       '${stem}_story_framed.png',
       // 앱 이름은 이제 플래너 그림 오른쪽 위에 들어간다(#57) — 아래 중앙에 또 쓰지 않는다.
       await _compose(image, layout.image),
+    );
+  }
+
+  // 4) 앱의 '스토리용' 공유(#95)와 같은 그림 — 앱이 부르는 바로 그 함수로 만든다.
+  //    3)의 틀과는 다른 것이다: 저쪽은 이 도구가 따로 그리던 틀이고(앱 이름 없음),
+  //    이쪽은 앱의 공유 버튼이 내보내는 형식(`▶ Noting` 포함)이다.
+  if (appStory) {
+    await save(
+      '${stem}_story_app.png',
+      await composeStoryFromPlanner(image, boundary),
     );
   }
 

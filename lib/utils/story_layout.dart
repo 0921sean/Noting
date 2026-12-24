@@ -1,5 +1,8 @@
 // 스토리 캔버스(1080×1920) 위에 플래너 그림을 어디에 얼마나 크게 놓을지 — 계산만.
 // 그림을 그리지 않는 순수 함수라 테스트가 쉽다(test/render_daily_test.dart).
+//
+// 쓰는 곳이 둘이다: 앱의 '스토리용' 공유(lib/utils/story_share.dart, #95)와 폰 없이 뽑는 도구
+// (tool/render_daily, #51). #95 전에는 도구 폴더에 있었고, 계산이 둘로 갈라지지 않게 옮겨 왔다.
 
 import 'dart:math' as math;
 import 'dart:ui';
