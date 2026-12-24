@@ -420,6 +420,57 @@ void main() {
       expect(right - left, lessThan(300));
     });
 
+    testWidgets('워드마크는 칸보다 크면 칸에 맞춰 줄어든다 — 칸 밖으로 나가지 않는다',
+        (tester) async {
+      // 워드마크 색 픽셀의 테두리 [왼, 위, 오른, 아래]. 흰 400×200 위에 [box]와 [unit]으로 그린다.
+      Future<List<int>> inked(Rect box, double unit) async {
+        final bitmap = (await tester.runAsync(() async {
+          final recorder = ui.PictureRecorder();
+          final canvas = Canvas(recorder);
+          canvas.drawRect(const Rect.fromLTWH(0, 0, 400, 200),
+              Paint()..color = const Color(0xFFFFFFFF));
+          paintStoryWordmark(canvas, box, unit);
+          final image = await recorder.endRecording().toImage(400, 200);
+          final data =
+              await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+          return _Bitmap(400, 200, data!.buffer.asUint8List());
+        }))!;
+        var left = 400, top = 200, right = -1, bottom = -1;
+        for (var y = 0; y < 200; y++) {
+          for (var x = 0; x < 400; x++) {
+            if (!_near(bitmap.at(x, y), _wordmark, 4)) continue;
+            left = math.min(left, x);
+            right = math.max(right, x);
+            top = math.min(top, y);
+            bottom = math.max(bottom, y);
+          }
+        }
+        return [left, top, right, bottom];
+      }
+
+      // 넉넉한 칸 — 제 크기로 그려진다(테스트 글꼴에서 폭 약 256, 높이 약 39).
+      const roomy = Rect.fromLTWH(20, 20, 360, 160);
+      final natural = await inked(roomy, 3.0);
+      expect(natural[2] - natural[0], closeTo(256, 6));
+      expect(natural[3] - natural[1], closeTo(38, 4));
+
+      // 낮은 칸(높이 20) · 좁은 칸(폭 100) — 같은 크기로 그리면 칸을 넘는다.
+      for (final box in const [
+        Rect.fromLTWH(20, 90, 360, 20),
+        Rect.fromLTWH(150, 20, 100, 160),
+      ]) {
+        final fitted = await inked(box, 3.0);
+        expect(fitted[2], greaterThan(fitted[0]), reason: '워드마크가 사라졌다');
+        expect(fitted[0], greaterThanOrEqualTo(box.left.floor()), reason: '$box');
+        expect(fitted[2], lessThanOrEqualTo(box.right.ceil()), reason: '$box');
+        expect(fitted[1], greaterThanOrEqualTo(box.top.floor()), reason: '$box');
+        expect(fitted[3], lessThanOrEqualTo(box.bottom.ceil()), reason: '$box');
+        // 가운데에 놓인다.
+        expect((fitted[0] + fitted[2]) / 2, closeTo(box.center.dx, 3));
+        expect((fitted[1] + fitted[3]) / 2, closeTo(box.center.dy, 3));
+      }
+    });
+
     test('워드마크는 ▶ Noting이다', () {
       expect(kStoryWordmarkText, 'Noting');
       expect(kStoryWordmarkIcon, Icons.play_arrow_rounded);

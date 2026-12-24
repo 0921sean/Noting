@@ -129,7 +129,7 @@ Future<ui.Image> composeStoryImage(
   );
   // 시안의 워드마크 배율: 플래너가 줄어든 만큼 같이 줄어든다.
   final plannerScale = layout.scale * pixelRatio * _storyLogicalWidth / kStoryCanvas.width;
-  _paintWordmark(
+  paintStoryWordmark(
     canvas,
     layout.wordmark,
     kStoryCanvas.width / _storyLogicalWidth * plannerScale / _wordmarkReferenceScale,
@@ -150,7 +150,10 @@ Future<ui.Image> composeStoryImage(
 ///
 /// 글자가 칸보다 크면 칸에 맞게 줄인다. 칸은 안전영역 안에 잡혀 있으므로(배치 계산),
 /// 글꼴의 줄 높이가 어떻든 워드마크가 안전영역 밖으로 나가지 않는다.
-void _paintWordmark(Canvas canvas, Rect box, double unit) {
+/// (앱의 글꼴 · 시안의 크기에서는 줄일 일이 없다 — 글꼴이 바뀌었을 때를 위한 장치라,
+/// 테스트가 좁은 칸을 직접 줘서 본다.)
+@visibleForTesting
+void paintStoryWordmark(Canvas canvas, Rect box, double unit) {
   TextPainter glyphs(TextSpan span) =>
       TextPainter(text: span, textDirection: TextDirection.ltr)..layout();
 
