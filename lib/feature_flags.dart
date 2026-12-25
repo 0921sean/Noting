@@ -30,3 +30,16 @@ const bool kOneLineInputEnabled = bool.fromEnvironment('NOTING_ONE_LINE_INPUT');
 /// test/planner_story_share_test.dart).
 const bool kStoryShareEnabled =
     bool.fromEnvironment('NOTING_STORY_SHARE', defaultValue: true);
+
+/// 하루 끝 "오늘 한 장" 카드(#99) — 밤에 그날 기록이 어느 정도 쌓여 있으면 투두 화면에 카드
+/// 한 장을 띄워 오늘의 플래너를 공유하라고 권한다(알림은 아니다 — 화면 안의 카드다).
+///
+/// **기본 false.** 사용자의 행동에 끼어드는 변경이라 실기기에서 확인하기 전에는 내보내지 않는다
+/// (CLAUDE.md 절대 규칙 4, docs/research/2026-12-12_share_loop.md 제안 2). 꺼져 있으면
+/// 카드도, 띄울지 정하는 코드도, 그 계측(`share_prompt_*`)도, 기기에 적는 것도 전부 없다 —
+/// 이 값을 넘기지 않고 만든 빌드의 투두 화면 · 플래너 화면은 전과 똑같이 동작한다.
+/// 사용자에게 켜는 건 별도 승인 사항이다(CONVENTION.md 3절).
+///
+/// 코드를 고치지 않고 시험해 보려고 빌드 인자로 받는다:
+///   flutter run --dart-define=NOTING_SHARE_PROMPT=true
+const bool kSharePromptEnabled = bool.fromEnvironment('NOTING_SHARE_PROMPT');
