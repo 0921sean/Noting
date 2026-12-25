@@ -24,6 +24,7 @@ Flutter (Android 메인)
   ├── PostHog (HTTP API 직접, SDK X) ─ 분석 6개 이벤트
   ├── flutter_local_notifications    ─ 리마인드/타이머 배너/자정 플래너
   ├── showcaseview                   ─ 코치마크 (사용법 가이드)
+  ├── google_sign_in 7.x             ─ 구글 로그인(ID 토큰 → Supabase signInWithIdToken). config의 ID가 비면 꺼져 있다
   └── google_fonts, share_plus, supabase_flutter
 ```
 
@@ -83,6 +84,8 @@ Anthropic 키 보호 목적으로만 Edge Function 거침.
 
 - `lib/config.dart` — Supabase URL/anon key + **PostHog API key** 들어있음.
   새 머신엔 USB/AirDrop 등으로 직접 옮겨야 함.
+  `kGoogleWebClientId`(#97)도 여기 있다 — **빈 문자열이면 로그인 화면에 구글 버튼이 없다.**
+  이 줄이 없는 옛 `config.dart`로는 컴파일이 안 된다(빈 값이라도 한 줄 넣는다). 켜는 순서는 `docs/GOOGLE_LOGIN_SETUP.md`.
 - `assets/fonts/` — Samanco 폰트 바이너리. gitignore.
 - `android/app/upload-keystore.jks` + `android/key.properties` — **릴리스 서명 키와 비밀번호.**
   ⚠️ **분실하면 같은 앱으로 업데이트를 영구히 못 올린다** — 비밀번호 관리자 + 별도 백업 필수.
@@ -136,10 +139,11 @@ Anthropic 키 보호 목적으로만 Edge Function 거침.
 ```
 lib/
 ├── main.dart                 # 앱 부트, PostHog/Supabase init, 라우팅
-├── config.dart               # GITIGNORE. API 키들.
+├── config.dart               # GITIGNORE. API 키들 + kGoogleWebClientId(비면 구글 버튼 없음).
 ├── screens/
-│   ├── auth_screen.dart      # 로그인/가입 (세그먼티드 탭 UI)
-│   ├── signup_source_question.dart # 가입 직후 한 번 묻는 '어디서 알게 되셨나요'(#93) — auth_screen의 가입 분기에서만 뜬다. 묻는 조건은 shouldAskSignupSource, 답은 signup_source 이벤트
+│   ├── auth_screen.dart      # 로그인/가입 (세그먼티드 탭 UI) + 'Google로 계속하기'(#97 — 두 탭 같은 버튼, 새 계정일 때만 sign_up · 문항)
+│   ├── google_continue_button.dart # 위 구글 버튼(#97) — 구글 브랜드 가이드의 Light 값(흰 바탕 · 색 G 로고). ⚠️ 앱 테마 색(colorScheme)을 읽지 않는 것이 의도다
+│   ├── signup_source_question.dart # 가입 직후 한 번 묻는 '어디서 알게 되셨나요'(#93) — auth_screen의 가입 분기에서만 뜬다(이메일 가입 · 구글로 새로 만든 계정). 묻는 조건은 shouldAskSignupSource(구글은 shouldAskSignupSourceAfterGoogleSignUp), 답은 signup_source 이벤트
 │   ├── home_screen.dart      # 메모 탭 + 모드 토글 + 회상 카드
 │   ├── todo_screen.dart      # 투두 탭 + 주간 캘린더 + 타이머
 │   ├── todo_import_menu.dart # 가져오기 메뉴(밀린 할 일 / 지난주 같은 요일) + 빈 날 버튼
@@ -150,6 +154,7 @@ lib/
 │   └── category_detail_screen.dart
 ├── services/
 │   ├── supabase_service.dart # CRUD (notes/todos/time_records)
+│   ├── google_auth_service.dart # 구글 로그인(#97) — google_sign_in 7.x를 부르는 유일한 곳. 계정 선택 → ID 토큰 → signInWithIdToken. 새 계정 판정(isNewAccount) · 한국어 오류 문구 · 로그아웃 때 구글 쪽 정리도 여기
 │   ├── category_service.dart # 카테고리 (클라우드, 마이그레이션 포함)
 │   ├── classifier_service.dart # Anthropic 호출 (Edge Function 거침)
 │   ├── notification_service.dart # 4종 알림 + payload→source 매핑. ⚠️ 알림 ID를 새로 쓰면 _idsInUse에도 넣는다 — 안 넣으면 앱을 켤 때 지워진다(cancelStaleScheduled, #88)
@@ -178,6 +183,7 @@ scripts/render_daily.sh       # 하루 플래너 공유 이미지를 폰 없이 
 tool/render_daily/            # 위 스크립트의 본체 — PlannerScreen을 그대로 띄워 찍는다 (앱에는 안 들어감)
 docs/RENDER_DAILY.md          # 위 도구 설명서 (왜 flutter test가 아닌지, 확인한 것·못 한 것)
 scripts/planner_invariance.sh # 원본 공유 출력이 그대로인지 — 기준 커밋과 작업 트리에서 같은 하루 셋을 그려 바이트 · 픽셀 대조(#95). 불변 제약의 증명 도구
+docs/GOOGLE_LOGIN_SETUP.md    # 구글 로그인을 켜는 손 설정 순서(#97) — Google Cloud 클라이언트(웹 1 + Android: 업로드 키 · Play 앱 서명 키 SHA-1) · Supabase 제공자 · config.dart. 안 될 때(6절) · 같은 이메일 계정 연결(8절)
 docs/STORY_SHARE.md           # 스토리용 형식 설명서 — 배치 수치 · 캡처(맥 렌더) · 원본 불변 대조 결과(docs/story_share/)
 scripts/capture_one_line.sh   # 한 줄 입력 화면을 폰 없이 찍기 (같은 방법, 본체는 tool/one_line_capture/) → docs/one_line_input/
 docs/research/scripts/yesterday_ops.py # '불러온 뒤 실제 하루가 되기까지의 조작 수' 재기(#90) — 읽기 전용 뷰, 출력은 숫자뿐, --selftest

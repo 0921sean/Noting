@@ -2,13 +2,20 @@ import 'dart:async' show Completer, unawaited;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/analytics_service.dart';
+import '../services/google_auth_service.dart';
 import '../utils/password_rule.dart';
+import 'google_continue_button.dart';
 import 'home_screen.dart';
 import 'reset_password_screen.dart';
 import 'signup_source_question.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
+
+  /// 테스트 전용 — 로그인에 성공했을 때 홈 대신 띄울 화면. HomeScreen은 Supabase 읽기와
+  /// 알림 플러그인이 있어야 떠서 테스트에서 못 띄운다. 앱에서는 늘 null이다.
+  @visibleForTesting
+  static WidgetBuilder? debugHomeBuilder;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -22,6 +29,12 @@ class _AuthScreenState extends State<AuthScreen> {
   String? _error;
   // 가입 직후 문항(#93)이 떠 있는 동안에만 있다. 답하거나 건너뛰면 끝나고 null로 돌아간다.
   Completer<void>? _sourceQuestion;
+  // 'Google로 계속하기'를 누른 뒤부터 (#97). 취소 · 실패하면 false로 돌아가고, 홈으로 보낼 때는
+  // 화면이 통째로 바뀌므로 true인 채로 둔다 — 늦게 도착한 signedIn이 홈을 한 번 더 띄우지 않게.
+  bool _googleFlow = false;
+
+  /// 요청이 가는 중 — 이메일 쪽이든 구글 쪽이든. 버튼 · 탭을 잠그는 데 쓴다.
+  bool get _busy => _loading || _googleFlow;
 
   static const _redirectUrl = 'io.supabase.noting://login-callback/';
 
@@ -30,10 +43,10 @@ class _AuthScreenState extends State<AuthScreen> {
     super.initState();
     Supabase.instance.client.auth.onAuthStateChange.listen((data) {
       if (!mounted) return;
-      if (data.event == AuthChangeEvent.signedIn) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
-        );
+      // 구글 로그인 중에는 여기서 홈으로 보내지 않는다 (#97) — 새 계정이면 가입 직후 문항을
+      // 먼저 보여 줘야 하는데, 여기서 화면을 갈아 끼우면 띄울 자리가 없다. 그 흐름이 직접 보낸다.
+      if (data.event == AuthChangeEvent.signedIn && !_googleFlow) {
+        _goHome();
       }
       // 비밀번호 재설정 링크 클릭 후 앱으로 돌아왔을 때
       if (data.event == AuthChangeEvent.passwordRecovery) {
@@ -42,6 +55,13 @@ class _AuthScreenState extends State<AuthScreen> {
         );
       }
     });
+  }
+
+  void _goHome() {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+          builder: AuthScreen.debugHomeBuilder ?? (_) => const HomeScreen()),
+    );
   }
 
   @override
@@ -66,6 +86,8 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _submit() async {
+    // 구글 로그인이 가는 중이면 받지 않는다 — 버튼은 잠겨 있지만 키보드의 완료 키로도 여기에 온다.
+    if (_googleFlow) return;
     final email = _emailCtrl.text.trim();
     final pw = _pwCtrl.text;
     if (email.isEmpty || pw.isEmpty) {
@@ -95,7 +117,7 @@ class _AuthScreenState extends State<AuthScreen> {
           emailRedirectTo: _redirectUrl,
         );
         // 가입 이벤트는 메일 확인 전이라도 발송 (가입 의도 자체를 추적)
-        unawaited(AnalyticsService.signUp());
+        unawaited(AnalyticsService.signUp(SignUpMethod.email));
         // 가입 직후 한 번만 '어디서 알게 되셨나요'를 묻는다 (#93). 로그인 분기에는 없다.
         await _askSignupSourceOnce(res);
       }
@@ -119,9 +141,7 @@ class _AuthScreenState extends State<AuthScreen> {
       }
       // 로그인 / 가입+자동인증 성공 → PostHog identify
       unawaited(AnalyticsService.identify(session.user.id));
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
-      );
+      _goHome();
     } on AuthException catch (e) {
       setState(() => _error = _koreanError(e.message));
     } catch (_) {
@@ -151,6 +171,79 @@ class _AuthScreenState extends State<AuthScreen> {
     if (asked == null) return;
     setState(() => _sourceQuestion = null);
     if (!asked.isCompleted) asked.complete();
+  }
+
+  // ─── 구글 로그인 (#97) ─────────────────────────────────────────────────────
+  /// 'Google로 계속하기' — 로그인 탭이든 가입 탭이든 같은 일을 한다. 구글 계정 하나가 곧
+  /// 계정이라 "가입"과 "로그인"이 따로 없다: 처음이면 서버가 계정을 만들고, 아니면 그 계정으로
+  /// 들어간다. 어느 쪽이었는지는 응답을 보고 안다([GoogleAuthService.isNewAccount]).
+  ///
+  /// 순서(새 계정): 계정 고름 → `sign_up`(method=google) → 가입 직후 문항(#93) → 홈.
+  /// 이메일 가입과 달리 확인 메일이 없어서 문항 다음이 곧 홈이다.
+  Future<void> _continueWithGoogle() async {
+    if (_busy) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _googleFlow = true;
+      _error = null;
+    });
+    try {
+      final res = await GoogleAuthService.signIn();
+      if (res == null) {
+        // 계정 선택 창을 닫았다 — 아무 일도 없었던 것처럼 돌아간다. 오류 문구도 없다.
+        _endGoogleFlow();
+        return;
+      }
+      if (GoogleAuthService.isNewAccount(res)) {
+        unawaited(
+            AnalyticsService.signUp(SignUpMethod.google).catchError((_) {}));
+        await _askSignupSourceAfterGoogle();
+      }
+      if (!mounted) return;
+      final userId =
+          res.user?.id ?? Supabase.instance.client.auth.currentUser?.id;
+      if (userId != null) {
+        unawaited(AnalyticsService.identify(userId).catchError((_) {}));
+      }
+      _goHome();
+    } catch (e) {
+      if (_endGoogleFlow()) return;
+      messenger.showSnackBar(SnackBar(
+        content: Text(GoogleAuthService.errorMessage(e)),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        duration: const Duration(seconds: 5),
+      ));
+    }
+  }
+
+  /// 구글 흐름이 로그인 없이 끝났다(취소 · 실패) — 화면을 누르기 전 상태로 돌린다.
+  /// 돌려주는 값은 "이 화면에 더 할 일이 없다"(화면이 사라졌거나 홈으로 보냈다).
+  bool _endGoogleFlow() {
+    if (!mounted) return true;
+    // 구글 창이 떠 있는 사이 다른 길로 로그인이 됐을 수 있다(확인 메일의 링크로 돌아온 경우).
+    // 그 signedIn은 initState의 리스너가 흘려보냈으므로, 막아 둔 화면 전환을 여기서 대신 한다.
+    // 이때는 _googleFlow를 켠 채로 둔다 — signedIn이 아직 배달 중일 수 있어서, 끄면 리스너가
+    // 홈을 한 번 더 띄운다(테스트에서 실제로 두 번 떴다).
+    if (Supabase.instance.client.auth.currentSession != null) {
+      _goHome();
+      return true;
+    }
+    setState(() => _googleFlow = false);
+    return false;
+  }
+
+  /// 구글로 새로 가입한 직후의 문항 (#97) — [_askSignupSourceOnce]와 같은 문항이고 조건만 다르다
+  /// (세션이 이미 있다). **던지지 않는다** — 여기서 새면 로그인이 됐는데도 오류가 뜬다.
+  Future<void> _askSignupSourceAfterGoogle() async {
+    try {
+      if (!await shouldAskSignupSourceAfterGoogleSignUp() || !mounted) return;
+      final asked = Completer<void>();
+      setState(() => _sourceQuestion = asked);
+      await asked.future;
+    } catch (_) {
+      // 문항은 없어도 되는 것이다 — 그대로 홈으로 간다.
+    }
   }
 
   Future<void> _forgotPassword() async {
@@ -287,7 +380,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
-                    onPressed: _loading ? null : _forgotPassword,
+                    onPressed: _busy ? null : _forgotPassword,
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 4, vertical: 4),
@@ -313,7 +406,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 width: double.infinity,
                 height: 52,
                 child: FilledButton.icon(
-                  onPressed: _loading ? null : _submit,
+                  onPressed: _busy ? null : _submit,
                   style: FilledButton.styleFrom(
                     backgroundColor:
                         _isLogin ? cs.primary : cs.onSurface.withOpacity(0.88),
@@ -337,6 +430,34 @@ class _AuthScreenState extends State<AuthScreen> {
                               fontSize: 15, fontWeight: FontWeight.w600)),
                 ),
               ),
+
+              // 구글 로그인 (#97). 클라이언트 ID가 비어 있으면 이 묶음이 통째로 없다 —
+              // 화면이 전과 같다. 로그인 · 회원가입 탭 어느 쪽에서도 같은 버튼이다.
+              if (GoogleAuthService.isAvailable) ...[
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                        child: Divider(
+                            color: cs.onSurface.withValues(alpha: 0.12))),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text('또는',
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: cs.onSurface.withValues(alpha: 0.45))),
+                    ),
+                    Expanded(
+                        child: Divider(
+                            color: cs.onSurface.withValues(alpha: 0.12))),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                GoogleContinueButton(
+                  onPressed: _busy ? null : _continueWithGoogle,
+                  busy: _googleFlow,
+                ),
+              ],
               const SizedBox(height: 28),
             ],
           ),
@@ -352,7 +473,7 @@ class _AuthScreenState extends State<AuthScreen> {
       return Expanded(
         child: GestureDetector(
           onTap: () {
-            if (_loading) return;
+            if (_busy) return;
             setState(() {
               _isLogin = isLogin;
               _error = null;

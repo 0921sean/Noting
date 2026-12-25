@@ -12,6 +12,9 @@
 // 언제 뜨는지는 [shouldAskSignupSource]가 정하고, 띄우는 곳은 auth_screen.dart의 가입 분기
 // 한 군데다. 순서: 가입 → **이 문항** → 확인 메일 안내 → (로그인) → 홈. 온보딩과 알림 허용
 // 안내는 그 뒤 앱을 다시 켤 때 뜨므로(main.dart) 이 문항과 겹치지 않는다.
+//
+// 구글로 새로 가입한 경우(#97)도 같은 문항이다 — 조건은 [shouldAskSignupSourceAfterGoogleSignUp],
+// 띄우는 곳은 같은 화면의 구글 흐름이고 순서는 계정 고름 → **이 문항** → 홈이다.
 
 import 'dart:async' show unawaited;
 
@@ -58,13 +61,36 @@ Future<bool> shouldAskSignupSource(AuthResponse res) async {
   try {
     if (res.session != null) return false;
     if (!(res.user?.identities?.isNotEmpty ?? false)) return false;
-    if (!AnalyticsService.usageStatsEnabled) return false;
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(_kAskedKey) ?? false) return false;
-    return await prefs.setBool(_kAskedKey, true);
+    return await _claimFirstAskOnThisDevice();
   } catch (_) {
     return false;
   }
+}
+
+/// 구글로 **새로 가입한** 직후에 문항을 띄울지 (#97). 부르는 쪽(auth_screen)이 새 계정이라고
+/// 판정한 뒤에만 부른다 — 기존 사용자의 구글 로그인에는 부르지 않는다.
+///
+/// 이메일 가입의 [shouldAskSignupSource]와 다른 점은 앞의 두 조건이 없다는 것이다. 구글 가입은
+/// 확인 메일이 없어 세션이 바로 생기고(조건 1이 반대다), 새 계정인지는 응답의 `identities`가
+/// 아니라 만든 시각으로 가린다(`GoogleAuthService.isNewAccount`). 뒤의 두 조건 — 사용 통계가
+/// 켜져 있다 · 이 기기에서 처음이다 — 은 같고, '물었다'는 표시도 같은 이름에 적는다: 이메일로
+/// 가입하며 이미 답한 기기에서는 구글로 새로 가입해도 다시 묻지 않는다.
+///
+/// 던지지 않는다 — 이 함수 때문에 로그인 흐름이 멈추면 안 된다.
+Future<bool> shouldAskSignupSourceAfterGoogleSignUp() async {
+  try {
+    return await _claimFirstAskOnThisDevice();
+  } catch (_) {
+    return false;
+  }
+}
+
+/// 두 가입 길이 같이 쓰는 뒤쪽 조건 (3 · 4). true를 돌려줬다면 '물었다'고 이미 적은 것이다.
+Future<bool> _claimFirstAskOnThisDevice() async {
+  if (!AnalyticsService.usageStatsEnabled) return false;
+  final prefs = await SharedPreferences.getInstance();
+  if (prefs.getBool(_kAskedKey) ?? false) return false;
+  return await prefs.setBool(_kAskedKey, true);
 }
 
 class SignupSourceQuestion extends StatefulWidget {

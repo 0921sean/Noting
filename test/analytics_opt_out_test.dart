@@ -54,7 +54,7 @@ void main() {
 
   /// 앱에서 부르는 "보내는" 함수 전부 (이벤트 이름 → 부르는 법).
   final senders = <String, Future<void> Function()>{
-    'sign_up': AnalyticsService.signUp,
+    'sign_up': () => AnalyticsService.signUp(SignUpMethod.google),
     'onboarding_completed': AnalyticsService.onboardingCompleted,
     'app_open': () => AnalyticsService.appOpen('direct'),
     'note_created': AnalyticsService.noteCreated,
