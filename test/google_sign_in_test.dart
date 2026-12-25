@@ -202,6 +202,10 @@ final _idTokenRequests = <Map<String, dynamic>>[];
 bool _passwordLoginSucceeds = false;
 int _passwordRequests = 0;
 
+/// 계정 삭제(Edge Function `delete_account`) 요청 수와, 서버가 받아 줄지(기본은 받아 준다).
+int _deleteAccountRequests = 0;
+bool _deleteAccountSucceeds = true;
+
 const _userId = '00000000-0000-4000-8000-000000000097';
 
 Map<String, dynamic> _identity(String provider, String createdAt) => {
@@ -322,6 +326,14 @@ Future<http.Response> _serve(http.Request request) async {
   }
   if (request.method == 'POST' && path == '/auth/v1/logout') {
     return http.Response('', 204, request: request);
+  }
+  if (request.method == 'POST' && path == '/functions/v1/delete_account') {
+    _deleteAccountRequests++;
+    // 본문을 JSON으로 주지 않는다 — 함수 클라이언트는 JSON 본문을 다른 isolate에서 풀어서,
+    // 테스트 시계 안에서는 그 답이 돌아오지 않는다. 앱은 상태 코드만 본다.
+    return _deleteAccountSucceeds
+        ? http.Response('', 200, request: request)
+        : http.Response('boom', 500, request: request);
   }
   return http.Response('unexpected ${request.method} ${request.url}', 500,
       request: request);
@@ -462,6 +474,8 @@ void main() {
     _idTokenRequests.clear();
     _passwordLoginSucceeds = false;
     _passwordRequests = 0;
+    _deleteAccountRequests = 0;
+    _deleteAccountSucceeds = true;
 
     sent.clear();
     AnalyticsService.debugSink = (event, props) => sent.add([event, props]);
@@ -1372,12 +1386,85 @@ void main() {
       expect(find.byType(AuthScreen), findsOneWidget);
     });
 
-    test('계정을 삭제해도 같은 정리를 한다 — 삭제가 성공한 뒤에만 (소스로 본다)', () {
-      // 이 하나만 화면을 눌러 보지 못했다. 삭제 확인 창은 닫히는 동안 이미 dispose한
-      // TextEditingController를 써서 위젯 테스트에서 디버그 assertion이 줄줄이 난다
-      // (settings_screen.dart의 `controller.dispose()` — 전부터 있던 것이고, 아래 한 줄을 빼도
-      // 똑같이 난다. 릴리스 빌드에는 assertion이 없다. PR의 '발견한 것'에 적었다).
-      // 그래서 줄이 있는지와 자리를 본다.
+    // 계정 삭제 — 확인 창에 "삭제"라고 적고 [영구 삭제]. #100 전에는 확인 창이 닫히는 동안
+    // 이미 dispose한 TextEditingController를 써서 여기서 눌러 볼 수 없었다(아래 소스 테스트만 있었다).
+    Future<void> deleteAccount(WidgetTester tester,
+        {String typed = '삭제', String button = '영구 삭제'}) async {
+      await tester.scrollUntilVisible(find.text('계정 삭제'), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('계정 삭제'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, '삭제'), typed);
+      await tester.tap(find.widgetWithText(TextButton, button));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('계정을 삭제하면 서버에 한 번 요청하고, 구글 쪽도 한 번 지우고, 로그인 화면으로 간다',
+        (tester) async {
+      await openSettings(tester);
+      await deleteAccount(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(_deleteAccountRequests, 1);
+      expect(google.signOuts, 1);
+      expect(google.disconnects, 0);
+      expect(find.byType(AuthScreen), findsOneWidget);
+      expect(find.byType(SettingsScreen), findsNothing);
+      expect(find.text('계정 삭제 중...'), findsNothing);
+    });
+
+    testWidgets('삭제가 실패하면 알리고 설정 화면에 남는다 — 구글 쪽은 건드리지 않는다', (tester) async {
+      _deleteAccountSucceeds = false;
+      await openSettings(tester);
+      await deleteAccount(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(_deleteAccountRequests, 1);
+      expect(google.signOuts, 0);
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byType(AuthScreen), findsNothing);
+      expect(find.text('계정 삭제 중...'), findsNothing);
+      expect(find.textContaining('계정 삭제 실패'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 6)); // 안내가 내려갈 때까지
+    });
+
+    for (final typed in ['', '지우기', '삭제해', '계정 삭제', 'delete']) {
+      testWidgets('"삭제"가 아닌 것("$typed")을 적고 [영구 삭제]를 누르면 서버에 요청하지 않는다',
+          (tester) async {
+        await openSettings(tester);
+        await deleteAccount(tester, typed: typed);
+
+        expect(tester.takeException(), isNull);
+        expect(_deleteAccountRequests, 0);
+        expect(google.signOuts, 0);
+        expect(find.byType(SettingsScreen), findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
+      });
+    }
+
+    testWidgets('"삭제"라고 적었어도 [취소]를 누르면 서버에 요청하지 않는다', (tester) async {
+      await openSettings(tester);
+      await deleteAccount(tester, button: '취소');
+
+      expect(tester.takeException(), isNull);
+      expect(_deleteAccountRequests, 0);
+      expect(google.signOuts, 0);
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('앞뒤에 빈칸이 붙은 " 삭제 "도 받는다 — 전과 같다', (tester) async {
+      await openSettings(tester);
+      await deleteAccount(tester, typed: ' 삭제 ');
+
+      expect(tester.takeException(), isNull);
+      expect(_deleteAccountRequests, 1);
+      expect(find.byType(AuthScreen), findsOneWidget);
+    });
+
+    test('계정을 삭제해도 같은 정리를 한다 — 삭제가 성공한 뒤에만 (소스로도 본다)', () {
+      // 위 세 테스트가 화면을 눌러 본다(#100부터). 이 테스트는 정리하는 줄이 로그아웃 · 계정 삭제
+      // 두 군데뿐인지와 그 자리를 계속 본다.
       final source = File('lib/screens/settings_screen.dart').readAsStringSync();
       final body = source.substring(
           source.indexOf('Future<void> _deleteAccount() async {'),
