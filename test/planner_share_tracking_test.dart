@@ -69,8 +69,10 @@ void main() {
     events.clear();
     AnalyticsService.debugSink = (event, props) {
       // 이 파일이 누르는 것은 전부터 있던 공유 버튼(원본 형식)이다. 스토리용은
-      // planner_story_share_test.dart가 본다 (#95).
-      expect(props, {'format': 'original'}, reason: '$event 의 속성은 format 하나');
+      // planner_story_share_test.dart가 본다 (#95). 플래너 버튼으로 연 화면이라 entry는
+      // planner_button이다 — 카드에서 연 화면은 share_prompt_test.dart가 본다 (#99).
+      expect(props, {'format': 'original', 'entry': 'planner_button'},
+          reason: '$event 의 속성은 format · entry 둘');
       events.add(event);
     };
   });

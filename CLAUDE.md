@@ -147,6 +147,7 @@ lib/
 │   ├── home_screen.dart      # 메모 탭 + 모드 토글 + 회상 카드
 │   ├── todo_screen.dart      # 투두 탭 + 주간 캘린더 + 타이머
 │   ├── todo_import_menu.dart # 가져오기 메뉴(밀린 할 일 / 지난주 같은 요일) + 빈 날 버튼
+│   ├── share_prompt_card.dart # 하루 끝 "오늘 한 장" 카드(#99) — 투두 목록 맨 위의 글자 카드([공유] [닫기]). kSharePromptEnabled(기본 꺼짐) 뒤. 띄울지는 이 위젯이 모른다 — todo_screen이 묻고 서비스가 정한다
 │   ├── one_line_input_screen.dart # 한 줄 입력 시험판(#65) — 문장 → 미리보기 → 확인 뒤 저장. kOneLineInputEnabled(기본 꺼짐) 뒤
 │   ├── planner_screen.dart   # 9:16 색깔 시간표, share_plus 공유
 │   ├── settings_screen.dart  # 알림 시간/계정 삭제/로그아웃/사용법/개인정보(방침 링크 · 사용 통계 보내기 스위치)
@@ -155,6 +156,7 @@ lib/
 ├── services/
 │   ├── supabase_service.dart # CRUD (notes/todos/time_records)
 │   ├── google_auth_service.dart # 구글 로그인(#97) — google_sign_in 7.x를 부르는 유일한 곳. 계정 선택 → ID 토큰 → signInWithIdToken. 새 계정 판정(isNewAccount) · 한국어 오류 문구 · 로그아웃 때 구글 쪽 정리도 여기
+│   ├── share_prompt_service.dart # 위 카드의 값 모으기(#99) — 기기에 적는 날짜 셋(닫음 · 공유함 · 보였음), 직전 28일 기록 한 번 읽기, share_prompt_* 계측. ⚠️ 밖에서 부르는 함수는 (시계만 읽는 todayKey 말고) 전부 첫 줄이 플래그 문이다 — 함수를 늘리면 그 줄도 넣는다
 │   ├── category_service.dart # 카테고리 (클라우드, 마이그레이션 포함)
 │   ├── classifier_service.dart # Anthropic 호출 (Edge Function 거침)
 │   ├── notification_service.dart # 4종 알림 + payload→source 매핑. ⚠️ 알림 ID를 새로 쓰면 _idsInUse에도 넣는다 — 안 넣으면 앱을 켤 때 지워진다(cancelStaleScheduled, #88)
@@ -166,6 +168,7 @@ lib/
 │   ├── one_line_parser.dart  # 한 줄 문장 → 이름 + 시각. 기기 안 규칙만(import 없음), 오전/오후를 추측하지 않는다
 │   ├── one_line_plan.dart    # 겹침 정리(짧은 쪽이 긴 쪽을 자른다) + 저장 계획
 │   ├── one_line_save.dart    # 위 계획을 저장 (같은 이름 할 일에 붙임, 시간 기록은 한 번에 insert)
+│   ├── share_prompt.dart     # 위 카드를 띄울지 정하는 규칙(순수 함수, #99) — 21시 이후 · 그날 기록 120분 이상 · 직전 7기록일 중앙값의 절반 이상. 숫자는 전부 처음 값(가설)
 │   ├── story_share.dart      # 플래너 공유의 '스토리용' 형식(#95) — 원본 그림을 줄여 1080×1920 안전영역에 넣고 ▶ Noting. 원본 형식은 이 파일을 안 지난다. 설명은 docs/STORY_SHARE.md
 │   ├── story_layout.dart     # 위 형식의 배치 계산(순수 함수) — tool/render_daily도 같이 쓴다
 │   ├── password_rule.dart    # 비밀번호 최소 길이(8 — Supabase 설정값의 기록) + 안내 문구 + 서버에 보내기 전 미리 거르기. 가입 · 재설정 화면이 같이 쓴다
@@ -186,6 +189,8 @@ scripts/planner_invariance.sh # 원본 공유 출력이 그대로인지 — 기�
 docs/GOOGLE_LOGIN_SETUP.md    # 구글 로그인을 켜는 손 설정 순서(#97) — Google Cloud 클라이언트(웹 1 + Android: 업로드 키 · Play 앱 서명 키 SHA-1) · Supabase 제공자 · config.dart. 안 될 때(6절) · 같은 이메일 계정 연결(8절)
 docs/STORY_SHARE.md           # 스토리용 형식 설명서 — 배치 수치 · 캡처(맥 렌더) · 원본 불변 대조 결과(docs/story_share/)
 scripts/capture_one_line.sh   # 한 줄 입력 화면을 폰 없이 찍기 (같은 방법, 본체는 tool/one_line_capture/) → docs/one_line_input/
+docs/SHARE_PROMPT.md          # 하루 끝 "오늘 한 장" 카드 설명서(#99) — 뜨는 조건 다섯 · 묻는 때 셋 · [공유]가 하는 일 · 계측 · 확인 못 한 것 · 정할 것. 꺼져 있다(켜려면 --dart-define=NOTING_SHARE_PROMPT=true)
+scripts/capture_share_prompt.sh # 위 카드를 폰 없이 찍기 (같은 방법, 본체는 tool/share_prompt_capture/) → docs/share_prompt/
 docs/research/scripts/yesterday_ops.py # '불러온 뒤 실제 하루가 되기까지의 조작 수' 재기(#90) — 읽기 전용 뷰, 출력은 숫자뿐, --selftest
 docs/research/2026-12-23_yesterday_load_ops.md # 위 스크립트의 결과 — 먼저 적어 둔 합격선 불합격, '어제 불러오기'는 기각(안 만든다). 구현은 닫힌 PR #91 · 브랜치 feat/#90에만 있다
 docs/legal/                   # 이용약관 초안 · 방침 수정안 · 대조표(주장 ↔ 근거). 게시 전 초안이다 — 게시본은 레포 noting-legal(결재 대상)

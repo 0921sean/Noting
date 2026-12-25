@@ -59,12 +59,12 @@ void main() {
     'app_open': () => AnalyticsService.appOpen('direct'),
     'note_created': AnalyticsService.noteCreated,
     'todo_created': AnalyticsService.todoCreated,
-    'planner_shared': () => AnalyticsService.plannerShareResult(
-        ShareResultStatus.success, format: PlannerShareFormat.story),
-    'planner_share_dismissed': () => AnalyticsService.plannerShareResult(
-        ShareResultStatus.dismissed, format: PlannerShareFormat.original),
-    'planner_share_unknown': () => AnalyticsService.plannerShareResult(
-        ShareResultStatus.unavailable, format: PlannerShareFormat.story),
+    'planner_shared': () => AnalyticsService.plannerShareResult(ShareResultStatus.success,
+        format: PlannerShareFormat.story, entry: PlannerShareEntry.endOfDayCard),
+    'planner_share_dismissed': () => AnalyticsService.plannerShareResult(ShareResultStatus.dismissed,
+        format: PlannerShareFormat.original, entry: PlannerShareEntry.plannerButton),
+    'planner_share_unknown': () => AnalyticsService.plannerShareResult(ShareResultStatus.unavailable,
+        format: PlannerShareFormat.story, entry: PlannerShareEntry.endOfDayCard),
     'time_recorded': () => AnalyticsService.timeRecorded(
         source: TimeRecordSource.timer, minutes: 30),
     'signup_source': () =>
@@ -74,6 +74,12 @@ void main() {
     'template_applied': () =>
         AnalyticsService.templateApplied(count: 2, skipped: 0, entry: 'menu'),
     r'$identify': () => AnalyticsService.identify('user-uuid-1'),
+    // 하루 끝 카드(#99) — 줄 번호를 덜 밀려고 끝에 붙였다.
+    for (final action in SharePromptAction.values)
+      action.wire: () => AnalyticsService.sharePrompt(action,
+          trigger: SharePromptTrigger.timerStop,
+          localHour: 22,
+          recordedMinutes: 300),
   };
 
   Future<void> callEverySender() async {
