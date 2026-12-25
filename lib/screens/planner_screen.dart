@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -10,6 +11,7 @@ import '../feature_flags.dart';
 import '../models/todo.dart';
 import '../models/time_record.dart';
 import '../services/analytics_service.dart';
+import '../services/share_prompt_service.dart';
 import '../utils/planner_colors.dart';
 import '../utils/story_share.dart';
 
@@ -24,11 +26,20 @@ class PlannerScreen extends StatefulWidget {
   // todoId → 해당 투두의 모든 시간 기록
   final Map<int, List<TimeRecord>> timeRecords;
 
+  /// 이 화면이 어떻게 열렸는지 — 공유 이벤트의 `entry` 속성(#99). 그림과는 무관하다.
+  final PlannerShareEntry entry;
+
+  /// 주면 화면이 뜬 뒤 이 형식으로 공유를 한 번 시작한다 — 하루 끝 카드의 [공유](#99).
+  /// 그 형식의 공유 버튼을 누른 것과 같은 함수를 같은 인자로 부를 뿐이라, 내보내는 그림은 버튼과 같다.
+  final PlannerShareFormat? autoShare;
+
   const PlannerScreen({
     super.key,
     required this.date,
     required this.todos,
     this.timeRecords = const {},
+    this.entry = PlannerShareEntry.plannerButton,
+    this.autoShare,
   });
 
   @override
@@ -38,6 +49,30 @@ class PlannerScreen extends StatefulWidget {
 class _PlannerScreenState extends State<PlannerScreen> {
   final _plannerKey = GlobalKey();
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final format = widget.autoShare;
+    if (format != null) _shareOnceSettled(format);
+  }
+
+  // 화면이 다 넘어와 그려진 프레임 뒤에 공유를 시작한다(#99). 넘어오는 동안에는 기다린다 —
+  // 첫 프레임에는 새 화면이 아직 그려지지 않아(Hero 자리를 재려고 offstage로 놓인다) 찍을 그림이 없다.
+  // 기다리는 동안의 프레임은 화면 전환이 만든다. 전환이 끝나기 전에 화면을 나가면 그만둔다.
+  void _shareOnceSettled(PlannerShareFormat format) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final route = ModalRoute.of(context);
+      final settled = route == null ||
+          (!route.offstage && (route.animation?.isCompleted ?? true));
+      if (settled) {
+        _exportImage(format);
+      } else {
+        _shareOnceSettled(format);
+      }
+    });
+  }
 
   // [format]을 주지 않으면 원본이다 — 원본 공유 버튼은 #95 전과 같은 호출로 같은 그림을 낸다.
   Future<void> _exportImage(
@@ -82,7 +117,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
 
       // 공유 창을 닫기만 해도 planner_shared가 찍히던 것을 결과로 가른다 (#60)
       final result = await Share.shareXFiles([XFile(filePath)]);
-      AnalyticsService.plannerShareResult(result.status, format: format);
+      AnalyticsService.plannerShareResult(result.status,
+          format: format, entry: widget.entry);
+      // 하루 끝 카드(#99)가 "오늘은 이미 공유했다"를 알게 기기에 적어 둔다. 카드가 꺼진
+      // 빌드(kSharePromptEnabled = false)에서는 이 호출이 아무 일도 하지 않는다.
+      unawaited(SharePromptService.notePlannerShared(result.status, widget.date));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

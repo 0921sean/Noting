@@ -182,12 +182,12 @@ class AnalyticsService {
   static Future<void> noteCreated() => _send('note_created');
   static Future<void> todoCreated() => _send('todo_created');
 
-  /// 공유 창이 닫힌 뒤, 그 결과에 맞는 이벤트를 보낸다 (#60). `format`(#95)은 파일 끝 참고.
+  /// 공유 창이 닫힌 뒤, 그 결과에 맞는 이벤트를 보낸다 (#60). `format`(#95) · `entry`(#99)는 파일 끝 참고.
   /// ⚠️ `planner_shared`의 뜻이 이 변경부터 달라진다. 전에는 공유 창을 띄우기만 해도
   /// (닫아도) 찍혔다. **이 변경이 들어간 빌드 앞뒤의 숫자를 이어서 보면 안 된다.**
   static Future<void> plannerShareResult(ShareResultStatus status,
-          {required PlannerShareFormat format}) =>
-      _send(plannerShareEvent(status), props: {'format': format.wire});
+          {required PlannerShareFormat format, required PlannerShareEntry entry}) =>
+      _send(plannerShareEvent(status), props: {'format': format.wire, 'entry': entry.wire});
 
   /// 공유 창 결과 → 이벤트 이름.
   ///  - success: 공유 창에서 앱을 **골랐다**. 그 앱 안에서 실제로 올렸는지는 OS가 알려 주지
@@ -254,6 +254,33 @@ class AnalyticsService {
   /// 다른 이벤트와 똑같이 [_send]를 지나므로 '사용 통계 보내기'를 끄면 나가지 않는다.
   static Future<void> signupSource(SignupSource source) =>
       _send('signup_source', props: {'source': source.wire});
+
+  // ── 하루 끝 "오늘 한 장" 카드 (#99) ─────────────────────────────────────
+  // 클래스 끝에 둔 이유는 위 가입 경로와 같다 — 256행까지의 줄 번호를 밀지 않으려고.
+
+  /// 카드가 보였을 때 · [공유]를 눌렀을 때 · [닫기]를 눌렀을 때. 이벤트 이름은 [action]이 정한다
+  /// (`share_prompt_shown` · `share_prompt_tapped` · `share_prompt_dismissed`).
+  ///
+  /// 속성은 셋 다 같다 — 그 카드가 만들어진 때의 값이다(누른 때의 값이 아니다):
+  ///  - `trigger`: 무엇이 카드를 띄웠나(`timer_stop` / `evening_open`).
+  ///  - `local_hour`: 그때 기기 시각의 '시'(0~23). 21시라는 처음 값을 고칠 재료다.
+  ///  - `recorded_minutes`: 그때까지 그날 기록의 합계(분).
+  /// 할 일 이름 · 기록의 시각 · 그림은 나가지 않는다.
+  ///
+  /// 부르는 곳은 lib/services/share_prompt_service.dart 하나다 — `kSharePromptEnabled`가
+  /// 꺼져 있으면 거기서 아무도 부르지 않는다. 다른 이벤트와 똑같이 [_send]를 지나므로
+  /// '사용 통계 보내기'를 끄면 나가지 않는다.
+  static Future<void> sharePrompt(
+    SharePromptAction action, {
+    required SharePromptTrigger trigger,
+    required int localHour,
+    required int recordedMinutes,
+  }) =>
+      _send(action.wire, props: {
+        'trigger': trigger.wire,
+        'local_hour': localHour,
+        'recorded_minutes': recordedMinutes,
+      });
 }
 
 /// 가입 직후 문항 "Noting을 어디서 알게 되셨나요?"의 답 — `signup_source`의 `source` 속성 (#93).
@@ -320,5 +347,56 @@ enum SignUpMethod {
   google('google');
 
   const SignUpMethod(this.wire);
+  final String wire;
+}
+
+/// 플래너 공유가 어디서 시작됐는지 — 공유 이벤트 3종(`planner_shared` ·
+/// `planner_share_dismissed` · `planner_share_unknown`)의 `entry` 속성 (#99).
+///
+/// [PlannerShareFormat]과 같은 방식이다: 파일 끝에 두고, PostHog에 나가는 문자열은 [wire]로
+/// 따로 적는다. 플래너 화면이 **어떻게 열렸는지**를 말한다 — 카드의 [공유]로 열린 플래너
+/// 화면에서 일어난 공유는 곧바로 뜬 공유 창이든, 그 화면의 버튼을 다시 누른 것이든 전부
+/// `end_of_day_card`다.
+///
+/// `kSharePromptEnabled`와 상관없이 붙는다 — 카드가 꺼진 빌드의 공유는 전부 `planner_button`이다.
+///
+/// ⚠️ 이 속성이 없는 이벤트는 #99 전 빌드가 보낸 것이다(그때는 플래너 버튼뿐이었다).
+/// 들어온 길별로 셀 때 '속성 없음'을 `planner_button`에 합쳐 읽는다.
+enum PlannerShareEntry {
+  /// 투두 화면의 '플래너' 버튼으로 연 플래너 화면
+  plannerButton('planner_button'),
+
+  /// 하루 끝 "오늘 한 장" 카드의 [공유]로 연 플래너 화면
+  endOfDayCard('end_of_day_card');
+
+  const PlannerShareEntry(this.wire);
+  final String wire;
+}
+
+/// 하루 끝 카드를 무엇이 띄웠는지 — `share_prompt_*`의 `trigger` 속성 (#99).
+/// 값은 연구 문서(docs/research/2026-12-12_share_loop.md 제안 2)의 둘이다.
+enum SharePromptTrigger {
+  /// 밤에 ▶ 타이머를 멈춘 직후
+  timerStop('timer_stop'),
+
+  /// 밤에 투두 화면이 열렸을 때 — 앱을 켰거나, 켜 둔 앱으로 돌아왔거나
+  eveningOpen('evening_open');
+
+  const SharePromptTrigger(this.wire);
+  final String wire;
+}
+
+/// 하루 끝 카드에 일어난 일 — 이벤트 이름이 곧 [wire]다 (#99).
+enum SharePromptAction {
+  /// 카드가 화면에 나타났다. 하루에 한 번만 센다(같은 날 앱을 다시 켜 또 보여도 다시 안 센다)
+  shown('share_prompt_shown'),
+
+  /// [공유]를 눌렀다 — 실제로 공유했는지는 `planner_shared`의 `entry`가 말한다
+  tapped('share_prompt_tapped'),
+
+  /// [닫기]를 눌렀다
+  dismissed('share_prompt_dismissed');
+
+  const SharePromptAction(this.wire);
   final String wire;
 }

@@ -292,7 +292,7 @@ void main() {
       final file = await tapAndTakeFile(tester, originalButton);
       expect(file.path, '${tempDir.path}/planner_20261211.png');
       expect(events, [
-        ['planner_shared', {'format': 'original'}],
+        ['planner_shared', {'format': 'original', 'entry': 'planner_button'}],
       ]);
     },
         // 플래그가 꺼진 채로 돌릴 때만 본다: flutter test --dart-define=NOTING_STORY_SHARE=false
@@ -693,12 +693,12 @@ void main() {
       }
 
       expect(events, [
-        ['planner_shared', {'format': 'original'}],
-        ['planner_shared', {'format': 'story'}],
-        ['planner_share_dismissed', {'format': 'original'}],
-        ['planner_share_dismissed', {'format': 'story'}],
-        ['planner_share_unknown', {'format': 'original'}],
-        ['planner_share_unknown', {'format': 'story'}],
+        ['planner_shared', {'format': 'original', 'entry': 'planner_button'}],
+        ['planner_shared', {'format': 'story', 'entry': 'planner_button'}],
+        ['planner_share_dismissed', {'format': 'original', 'entry': 'planner_button'}],
+        ['planner_share_dismissed', {'format': 'story', 'entry': 'planner_button'}],
+        ['planner_share_unknown', {'format': 'original', 'entry': 'planner_button'}],
+        ['planner_share_unknown', {'format': 'story', 'entry': 'planner_button'}],
       ]);
     }, skip: !kStoryShareEnabled);
 

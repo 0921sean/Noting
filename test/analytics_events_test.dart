@@ -114,30 +114,82 @@ void main() {
       }
     });
 
-    test('plannerShareResult는 결과마다 이벤트 하나를 format 속성 하나만 달아 보낸다 (#95)',
+    test('plannerShareResult는 결과마다 이벤트 하나를 format · entry 두 속성만 달아 보낸다 (#95 · #99)',
         () async {
+      const button = PlannerShareEntry.plannerButton;
       for (final format in PlannerShareFormat.values) {
         await AnalyticsService.plannerShareResult(ShareResultStatus.success,
-            format: format);
+            format: format, entry: button);
         await AnalyticsService.plannerShareResult(ShareResultStatus.dismissed,
-            format: format);
+            format: format, entry: button);
         await AnalyticsService.plannerShareResult(
             ShareResultStatus.unavailable,
-            format: format);
+            format: format, entry: button);
       }
       expect(sent, [
-        ['planner_shared', {'format': 'original'}],
-        ['planner_share_dismissed', {'format': 'original'}],
-        ['planner_share_unknown', {'format': 'original'}],
-        ['planner_shared', {'format': 'story'}],
-        ['planner_share_dismissed', {'format': 'story'}],
-        ['planner_share_unknown', {'format': 'story'}],
+        ['planner_shared', {'format': 'original', 'entry': 'planner_button'}],
+        ['planner_share_dismissed', {'format': 'original', 'entry': 'planner_button'}],
+        ['planner_share_unknown', {'format': 'original', 'entry': 'planner_button'}],
+        ['planner_shared', {'format': 'story', 'entry': 'planner_button'}],
+        ['planner_share_dismissed', {'format': 'story', 'entry': 'planner_button'}],
+        ['planner_share_unknown', {'format': 'story', 'entry': 'planner_button'}],
       ]);
     });
 
     test('format 값은 original / story 둘뿐이다', () {
       // PostHog에서 이 문자열로 거른다. 값을 바꾸거나 늘리면 여기서 걸린다.
       expect(PlannerShareFormat.values.map((f) => f.wire), ['original', 'story']);
+    });
+
+    test('entry는 넘겨준 값이 그대로 실린다 — 카드에서 온 공유는 end_of_day_card (#99)', () async {
+      await AnalyticsService.plannerShareResult(ShareResultStatus.success,
+          format: PlannerShareFormat.story,
+          entry: PlannerShareEntry.endOfDayCard);
+      await AnalyticsService.plannerShareResult(ShareResultStatus.dismissed,
+          format: PlannerShareFormat.original,
+          entry: PlannerShareEntry.endOfDayCard);
+      expect(sent, [
+        ['planner_shared', {'format': 'story', 'entry': 'end_of_day_card'}],
+        ['planner_share_dismissed', {'format': 'original', 'entry': 'end_of_day_card'}],
+      ]);
+    });
+
+    test('entry 값은 planner_button / end_of_day_card 둘뿐이다 (#99)', () {
+      expect(PlannerShareEntry.values.map((e) => e.wire),
+          ['planner_button', 'end_of_day_card']);
+    });
+
+    test('하루 끝 카드 3종 — 이름은 share_prompt_*, 속성은 trigger · local_hour · recorded_minutes 셋 (#99)',
+        () async {
+      for (final action in SharePromptAction.values) {
+        await AnalyticsService.sharePrompt(action,
+            trigger: SharePromptTrigger.timerStop,
+            localHour: 21,
+            recordedMinutes: 120);
+      }
+      await AnalyticsService.sharePrompt(SharePromptAction.shown,
+          trigger: SharePromptTrigger.eveningOpen,
+          localHour: 23,
+          recordedMinutes: 615);
+      const first = {
+        'trigger': 'timer_stop',
+        'local_hour': 21,
+        'recorded_minutes': 120,
+      };
+      expect(sent, [
+        ['share_prompt_shown', first],
+        ['share_prompt_tapped', first],
+        ['share_prompt_dismissed', first],
+        [
+          'share_prompt_shown',
+          {'trigger': 'evening_open', 'local_hour': 23, 'recorded_minutes': 615},
+        ],
+      ]);
+    });
+
+    test('trigger 값은 timer_stop / evening_open 둘뿐이다 (#99)', () {
+      expect(SharePromptTrigger.values.map((t) => t.wire),
+          ['timer_stop', 'evening_open']);
     });
 
     test('가로채는 구멍을 비우면 아무것도 받지 않는다', () async {

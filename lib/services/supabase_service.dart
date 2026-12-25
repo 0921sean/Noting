@@ -365,4 +365,27 @@ class SupabaseService {
         .delete()
         .eq('todo_id', todoId);
   }
+
+  /// [fromDate] 이상 [beforeDate] 미만인 날짜들의 시간 기록을 날짜별로 (하루 끝 카드 #99).
+  /// 날짜는 할 일의 `date`('YYYY-MM-DD') — 시간 기록에는 날짜가 없어서 할 일을 거쳐 읽는다.
+  ///
+  /// [readTimeRecordsForDate]와 같은 한 번의 요청(PostgREST 임베드)이다. 기록이 없는 날은
+  /// 결과에 없다. 파일 끝에 둔 이유: 위쪽 줄 번호를 docs/legal/consistency-check.md가 적고 있다.
+  static Future<Map<String, List<TimeRecord>>> readTimeRecordsBetween(
+      String fromDate, String beforeDate) async {
+    final rows = await _db
+        .from('noting_todos')
+        .select('date, noting_time_records(*)')
+        .gte('date', fromDate)
+        .lt('date', beforeDate);
+
+    final map = <String, List<TimeRecord>>{};
+    for (final todo in rows) {
+      final recs = (todo['noting_time_records'] as List?) ?? const [];
+      if (recs.isEmpty) continue;
+      map.putIfAbsent(todo['date'] as String, () => []).addAll(
+          recs.map((r) => TimeRecord.fromMap(r as Map<String, dynamic>)));
+    }
+    return map;
+  }
 }
