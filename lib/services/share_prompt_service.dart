@@ -57,6 +57,11 @@ class SharePromptService {
 
   static DateTime _now() => (debugNow ?? DateTime.now)();
 
+  /// 이 서비스의 시계로 본 오늘('YYYY-MM-DD'). 투두 화면이 카드를 '오늘 것'으로 볼지 정할 때
+  /// 쓴다 — 판단([evaluate])과 같은 시계를 봐야 날이 바뀌는 순간에 둘이 어긋나지 않는다.
+  /// 시계만 읽는다(저장소 · 서버 · 계측에 닿지 않는다) — 그래서 플래그 문이 없는 유일한 함수다.
+  static String todayKey() => dayKeyOf(_now());
+
   /// 테스트 전용 — 메모리에 둔 값을 지운다(앱을 껐다 켠 것과 같다. 기기에 적은 것은 그대로다).
   @visibleForTesting
   static void debugForgetMemory() {

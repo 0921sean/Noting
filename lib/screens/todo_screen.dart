@@ -1243,11 +1243,17 @@ class _TodoScreenState extends State<TodoScreen> with WidgetsBindingObserver {
   // 다른 날을 보고 있는 사람에게 '오늘 한 장'을 내밀지 않는다.
   Future<void> _checkSharePrompt(SharePromptTrigger trigger) async {
     if (!kSharePromptEnabled) return;
+    // 판단(evaluate)과 같은 시계로 본 오늘.
+    final todayKey = SharePromptService.todayKey();
+    // 어제 띄운 카드를 닫지도 공유하지도 않은 채 날이 바뀌었으면 버린다 — 쥐고 있으면, 앱을
+    // 끄지 않고 하루를 넘긴 사람에게는 다음 날 저녁에 묻지 못한다(아래 줄에서 돌아간다).
+    if (_sharePrompt != null && _sharePrompt!.dayKey != todayKey) {
+      setState(() => _sharePrompt = null);
+    }
     if (_sharePrompt != null || _sharePromptChecking) return;
     // 이 화면 위에 다른 화면이 덮여 있으면(플래너 · 창) 묻지 않는다 — 가려져 보이지 않는
     // 카드를 '보였다'고 세지 않게. 덮은 것이 걷힌 뒤 다음에 물을 때 본다.
     if (_coveredByAnotherRoute) return;
-    final todayKey = _key(_today());
     // 오늘의 기록을 아직 못 읽었으면(null) 묻지 않는다 — 다음 기회에 다시 본다.
     final records = _recordsByDate[todayKey];
     if (_selKey != todayKey || records == null) return;
@@ -1287,7 +1293,8 @@ class _TodoScreenState extends State<TodoScreen> with WidgetsBindingObserver {
   SharePromptOffer? get _visibleSharePrompt {
     final offer = _sharePrompt;
     if (offer == null) return null;
-    if (offer.dayKey != _selKey || offer.dayKey != _key(_today())) return null;
+    if (offer.dayKey != _selKey) return null;
+    if (offer.dayKey != SharePromptService.todayKey()) return null;
     if (_selRecordedMinutes < kSharePromptMinMinutes) return null;
     return offer;
   }
