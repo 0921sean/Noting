@@ -9,14 +9,17 @@ import '../services/supabase_service.dart';
 import '../models/todo.dart';
 import '../models/time_record.dart';
 import '../services/notification_service.dart';
+import '../services/share_prompt_service.dart';
 import '../utils/planner_colors.dart';
 import '../utils/coach_mark.dart';
 import '../utils/one_line_save.dart';
 import '../utils/recorded_minutes.dart';
+import '../utils/share_prompt.dart';
 import '../utils/tour.dart';
 import '../utils/weekly_template.dart';
 import 'one_line_input_screen.dart';
 import 'planner_screen.dart';
+import 'share_prompt_card.dart';
 import 'todo_import_menu.dart';
 
 class TodoScreen extends StatefulWidget {
@@ -26,7 +29,7 @@ class TodoScreen extends StatefulWidget {
   State<TodoScreen> createState() => _TodoScreenState();
 }
 
-class _TodoScreenState extends State<TodoScreen> {
+class _TodoScreenState extends State<TodoScreen> with WidgetsBindingObserver {
   static const _kBase = 10000;
   static const _dayLabels = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -78,6 +81,10 @@ class _TodoScreenState extends State<TodoScreen> {
   bool _coachDone = true;
   bool _coachStarted = false;
 
+  // 하루 끝 "오늘 한 장" 카드 (#99) — 떠 있는 카드. kSharePromptEnabled가 꺼져 있으면 늘 null.
+  SharePromptOffer? _sharePrompt;
+  bool _sharePromptChecking = false;
+
   // ─── 날짜 유틸 ──────────────────────────────────────────────────────────────
   static DateTime _today() {
     final n = DateTime.now();
@@ -100,6 +107,8 @@ class _TodoScreenState extends State<TodoScreen> {
     _pageController = PageController(initialPage: _kBase);
     _loadCoachFlag();
     _load();
+    // 켜 둔 앱으로 돌아왔을 때 하루 끝 카드를 볼지 다시 묻는다 (#99). 꺼져 있으면 듣지 않는다.
+    if (kSharePromptEnabled) WidgetsBinding.instance.addObserver(this);
     TourTrigger.notifier.addListener(_onTourRequest);
     // listener를 늦게 등록한 경우(예: 메모 모드에서 '투두 사용법' 호출 시
     // 그제서야 마운트됨)도 트리거를 놓치지 않도록 현재 값을 한 번 확인.
@@ -175,6 +184,7 @@ class _TodoScreenState extends State<TodoScreen> {
     _editController.dispose();
     _editFocus.dispose();
     TourTrigger.notifier.removeListener(_onTourRequest);
+    if (kSharePromptEnabled) WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -215,6 +225,7 @@ class _TodoScreenState extends State<TodoScreen> {
     _refreshTimerBanner();
     // 로딩 중에 들어온 투어 요청 처리
     if (_pendingTour) _onTourRequest();
+    unawaited(_checkSharePrompt(SharePromptTrigger.eveningOpen));
   }
 
   Future<void> _loadTimeRecordsForDate(String dateKey) async {
@@ -651,6 +662,7 @@ class _TodoScreenState extends State<TodoScreen> {
     _refreshTimerBanner();
     _refreshNudge(); // 타이머 종료 → nudge 다시 켜질 수 있음
     if (crossed) _showSnack('자정을 넘겨서 $_kDayEnd 까지와 다음날 00:00~$e 로 나눴어요');
+    unawaited(_checkSharePrompt(SharePromptTrigger.timerStop));
   }
 
   // 현재 실행 중인 모든 타이머를 모아 상단 알림 배너를 갱신.
@@ -1200,14 +1212,115 @@ class _TodoScreenState extends State<TodoScreen> {
 
   // _setTime은 레거시 todo.startTime 필드를 사용하지 않으므로 제거됨.
   // 수동 입력은 _addManualRecord, 목록 조회는 _showTimeRecords 사용.
-  void _openPlanner() {
-    Navigator.of(context).push(MaterialPageRoute(
+  void _openPlanner({
+    PlannerShareEntry entry = PlannerShareEntry.plannerButton,
+    PlannerShareFormat? autoShare,
+  }) {
+    final closed = Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => PlannerScreen(
         date: _selectedDate,
         todos: _selTodos,
         timeRecords: _timeRecords,
+        entry: entry,
+        autoShare: autoShare,
       ),
     ));
+    // 플래너에서 오늘 것을 공유하고 돌아왔으면 떠 있던 하루 끝 카드를 내린다 (#99 — 조건 ③).
+    if (kSharePromptEnabled) {
+      unawaited(closed.then((_) => _dropSharePromptIfShared()));
+    }
+  }
+
+  // ─── 하루 끝 "오늘 한 장" 카드 (#99) ─────────────────────────────────────────
+  // kSharePromptEnabled가 꺼져 있으면 이 묶음은 아무 일도 하지 않는다 — 판단도, 서버 읽기도,
+  // 기기에 적는 것도, 계측도 없다. 띄울지 정하는 규칙은 utils/share_prompt.dart, 값을 모으고
+  // 적는 일은 services/share_prompt_service.dart에 있고, 여기는 "언제 물어볼지"와
+  // "어디에 놓을지"만 안다.
+  //
+  // 물어보는 때는 둘이다(docs/research/2026-12-12_share_loop.md 2.2절): ▶ 타이머를 멈춘
+  // 직후(timer_stop), 그리고 화면이 열렸을 때(evening_open — 처음 읽기를 마쳤을 때와 켜 둔
+  // 앱으로 돌아왔을 때). **오늘 날짜를 보고 있을 때만** 묻는다 — 카드는 오늘 목록 위에 놓이고,
+  // 다른 날을 보고 있는 사람에게 '오늘 한 장'을 내밀지 않는다.
+  Future<void> _checkSharePrompt(SharePromptTrigger trigger) async {
+    if (!kSharePromptEnabled) return;
+    if (_sharePrompt != null || _sharePromptChecking) return;
+    final todayKey = _key(_today());
+    // 오늘의 기록을 아직 못 읽었으면(null) 묻지 않는다 — 다음 기회에 다시 본다.
+    final records = _recordsByDate[todayKey];
+    if (_selKey != todayKey || records == null) return;
+    _sharePromptChecking = true;
+    try {
+      final offer = await SharePromptService.evaluate(
+        trigger: trigger,
+        todayRecords: records.values.expand((list) => list),
+        readRecordsBetween: SupabaseService.readTimeRecordsBetween,
+      );
+      // 서버를 읽는 사이에 다른 날짜로 넘어갔으면 띄우지 않는다 — 보이지 않은 카드를
+      // '보였다'고 세지 않게.
+      if (offer == null || !mounted || _selKey != offer.dayKey) return;
+      setState(() => _sharePrompt = offer);
+      unawaited(SharePromptService.noteShown(offer));
+    } catch (_) {
+      // 카드는 덤이다. 띄울지 정하다 난 오류(서버 · 기기 저장소)로 투두 화면을 건드리지 않는다.
+    } finally {
+      _sharePromptChecking = false;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // initState가 kSharePromptEnabled일 때만 등록한다 — 꺼져 있으면 불리지 않는다.
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_checkSharePrompt(SharePromptTrigger.eveningOpen));
+    }
+  }
+
+  // 지금 그릴 카드. 오늘 목록을 보고 있고, 오늘 기록이 여전히 카드를 띄울 만큼일 때만 —
+  // 날이 바뀌었거나(자정) 기록 달린 할 일을 지워 모자라졌으면 그리지 않는다.
+  SharePromptOffer? get _visibleSharePrompt {
+    final offer = _sharePrompt;
+    if (offer == null) return null;
+    if (offer.dayKey != _selKey || offer.dayKey != _key(_today())) return null;
+    if (_selRecordedMinutes < kSharePromptMinMinutes) return null;
+    return offer;
+  }
+
+  // 보고 있는 날짜의 기록 합계(분) — 플래너 버튼이 플래너에 넘기는 바로 그 기록으로 센다.
+  int get _selRecordedMinutes =>
+      recordedMinutesOfDay(_timeRecords.values.expand((list) => list));
+
+  void _dismissSharePrompt() {
+    final offer = _sharePrompt;
+    if (offer == null) return;
+    setState(() => _sharePrompt = null);
+    unawaited(SharePromptService.noteDismissed(offer));
+  }
+
+  // [공유] — 오늘의 플래너 화면을 열고 거기서 곧바로 공유를 시작한다. 새로 그리는 길은 없다:
+  // 플래너 버튼이 여는 것과 같은 화면이, 그 화면의 공유 버튼과 같은 함수로 내보낸다.
+  //
+  // 형식은 스토리용이다(스토리용이 꺼진 빌드에서는 원본). 이 카드가 권하는 것이 "스토리에 하루
+  // 한 장"이고, 스토리 화면에서 위아래가 안 가리고 `▶ Noting` 이름표가 붙는 것은 스토리용뿐이다.
+  // 원본으로 보내려면 공유 창을 닫고 그 화면의 공유 버튼을 누르면 된다.
+  void _shareFromPrompt() {
+    final offer = _visibleSharePrompt;
+    if (offer == null) return;
+    setState(() => _sharePrompt = null);
+    unawaited(SharePromptService.noteTapped(offer));
+    _openPlanner(
+      entry: PlannerShareEntry.endOfDayCard,
+      autoShare: kStoryShareEnabled
+          ? PlannerShareFormat.story
+          : PlannerShareFormat.original,
+    );
+  }
+
+  void _dropSharePromptIfShared() {
+    final offer = _sharePrompt;
+    if (offer == null || !mounted) return;
+    if (SharePromptService.sharedInThisRun(offer.dayKey)) {
+      setState(() => _sharePrompt = null);
+    }
   }
 
   Future<bool> _confirmDelete() async {
@@ -1558,9 +1671,18 @@ class _TodoScreenState extends State<TodoScreen> {
       );
     }
 
+    final prompt = _visibleSharePrompt;
     return ReorderableListView.builder(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
       buildDefaultDragHandles: false,
+      // 하루 끝 "오늘 한 장" 카드(#99) — 목록 맨 위에서 목록과 같이 밀려 올라간다.
+      header: prompt == null
+          ? null
+          : SharePromptCard(
+              recordedMinutes: _selRecordedMinutes,
+              onShare: _shareFromPrompt,
+              onClose: _dismissSharePrompt,
+            ),
       itemCount: todos.length,
       onReorder: _onReorder,
       itemBuilder: (_, index) {

@@ -51,10 +51,19 @@ jobs:
       - name: Run offline-safe tests
         # 네트워크/API키/DB 없이 도는 유닛 테스트만. Supabase/PostHog/Anthropic를
         # 실제로 때리는 통합 테스트는 추후 secrets 붙인 별도 워크플로우로 분리.
-        run: flutter test test/regression_test.dart test/widget_test.dart test/weekly_template_test.dart test/todo_import_menu_test.dart test/render_daily_test.dart test/analytics_events_test.dart test/planner_share_tracking_test.dart test/one_line_parser_test.dart test/one_line_plan_test.dart test/one_line_input_screen_test.dart test/analytics_opt_out_test.dart test/settings_screen_test.dart test/notification_permission_copy_test.dart test/memo_reminder_cancel_range_test.dart test/password_copy_test.dart test/stale_notification_cleanup_test.dart test/signup_source_test.dart test/planner_story_share_test.dart test/google_sign_in_test.dart
+        run: flutter test test/regression_test.dart test/widget_test.dart test/weekly_template_test.dart test/todo_import_menu_test.dart test/render_daily_test.dart test/analytics_events_test.dart test/planner_share_tracking_test.dart test/one_line_parser_test.dart test/one_line_plan_test.dart test/one_line_input_screen_test.dart test/analytics_opt_out_test.dart test/settings_screen_test.dart test/notification_permission_copy_test.dart test/memo_reminder_cancel_range_test.dart test/password_copy_test.dart test/stale_notification_cleanup_test.dart test/signup_source_test.dart test/planner_story_share_test.dart test/google_sign_in_test.dart test/share_prompt_rule_test.dart test/share_prompt_test.dart
 
       - name: Run story-share tests with the flag off
         # kStoryShareEnabled(#95)는 기본 켜짐이라 위 단계에서는 '플래그를 끈 상태'를 보는 테스트가
         # 건너뛰어진다. 끈 빌드(--dart-define=NOTING_STORY_SHARE=false)에서도 스토리용 버튼이
         # 없고 원본 공유가 그대로인지 여기서 본다 — 손으로만 돌리는 테스트는 썩는다.
         run: flutter test --dart-define=NOTING_STORY_SHARE=false test/planner_story_share_test.dart test/planner_share_tracking_test.dart
+
+      - name: Run share-prompt tests with the flag on
+        # kSharePromptEnabled(#99)는 기본 꺼짐이라 위 단계에서는 '플래그를 켠 상태'를 보는 테스트가
+        # 건너뛰어진다(꺼짐에서는 "꺼져 있으면 전부 0" 묶음이 돈다). 켠 빌드에서 카드 · 계측 · 하루 한 번이
+        # 맞는지, 그리고 켜도 플래너의 공유(원본 · 스토리용)가 그대로인지 여기서 본다.
+        # 둘째 줄은 스토리용까지 끈 빌드 — 카드의 [공유]가 원본 형식으로 가는 쪽.
+        run: |
+          flutter test --dart-define=NOTING_SHARE_PROMPT=true test/share_prompt_test.dart test/share_prompt_rule_test.dart test/planner_story_share_test.dart test/planner_share_tracking_test.dart test/analytics_events_test.dart test/analytics_opt_out_test.dart
+          flutter test --dart-define=NOTING_SHARE_PROMPT=true --dart-define=NOTING_STORY_SHARE=false test/share_prompt_test.dart
