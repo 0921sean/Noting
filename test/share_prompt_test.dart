@@ -47,6 +47,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:shared_preferences_platform_interface/types.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -98,6 +99,9 @@ class _FakeServer {
   final historyReads = <(String, String)>[];
   final unexpected = <String>[];
   bool failHistory = false;
+
+  /// 주면 직전 기록일 읽기가 이것이 끝날 때까지 답하지 않는다 — 읽는 사이에 일어나는 일을 보려고.
+  Completer<void>? historyGate;
   var _nextId = 1000;
 
   void clear() {
@@ -106,6 +110,7 @@ class _FakeServer {
     historyReads.clear();
     unexpected.clear();
     failHistory = false;
+    historyGate = null;
   }
 
   int addTodo(String text, {DateTime? on, int? id}) {
@@ -175,6 +180,7 @@ class _FakeServer {
         final from = filter('date', 'gte'), before = filter('date', 'lt');
         if (from != null && before != null) {
           historyReads.add((from, before));
+          await historyGate?.future;
           if (failHistory) return json({'message': 'boom'}, 500);
           return json([
             for (final t in todos)
@@ -278,6 +284,20 @@ class _FailingStore extends InMemorySharedPreferencesStore {
     if (throws) throw StateError('디스크가 꽉 찼다');
     return false;
   }
+}
+
+/// 읽기부터 실패하는 저장소 — `SharedPreferences.getInstance()`가 던진다.
+class _UnreadableStore extends InMemorySharedPreferencesStore {
+  _UnreadableStore() : super.empty();
+
+  @override
+  Future<Map<String, Object>> getAll() async =>
+      throw StateError('저장소를 못 연다');
+
+  @override
+  Future<Map<String, Object>> getAllWithParameters(
+          GetAllParameters parameters) async =>
+      throw StateError('저장소를 못 연다');
 }
 
 // ── 서비스에 넘기는 값 ───────────────────────────────────────────────────────
@@ -443,6 +463,10 @@ void main() {
     }
     await settle(tester);
   }
+
+  /// 주간 달력에서 [d]의 날짜 칸. 화면의 다른 숫자와 헷갈리지 않게 달력 안에서만 찾는다.
+  Finder dayCell(DateTime d) => find.descendant(
+      of: find.byType(PageView), matching: find.text('${d.day}'));
 
   final card = find.text(_cardTitle);
   final cardShare = find.widgetWithText(FilledButton, '공유');
@@ -666,11 +690,41 @@ void main() {
         await SharePromptService.notePlannerShared(
             ShareResultStatus.dismissed, _today);
 
-        expect(await evaluate(), isNull);
+        // 저장소에는 정말 안 남았다. shared_preferences는 쓰기 전에 자기 메모리에 먼저 넣어 두므로
+        // 그것도 비우고(저장소에서 다시 읽기) 본다 — 남는 것은 이 서비스가 메모리에 둔 날짜뿐이다.
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.reload();
+        expect(prefs.getKeys(), isEmpty);
+
+        final history = _History();
+        expect(await evaluate(history: history), isNull);
+        expect(history.reads, isEmpty, reason: '닫은 날에는 서버까지 가지 않는다');
         expect(events.map((e) => e[0]), [_dismissed],
             reason: '적지 못해도 이벤트는 나간다');
       });
     }
+
+    test('기기 저장소를 열지 못하면 던진다 — 닫았는지 모르는 채로 띄우지 않는다', () async {
+      SharedPreferencesStorePlatform.instance = _UnreadableStore();
+      SharedPreferences.resetStatic();
+      final history = _History();
+
+      await expectLater(evaluate(history: history), throwsStateError);
+      expect(history.reads, isEmpty);
+    });
+
+    test('기기 저장소를 열지 못해도 닫기 · 공유 기록은 던지지 않고, 이벤트는 나간다', () async {
+      final offer = (await evaluate())!;
+      SharedPreferencesStorePlatform.instance = _UnreadableStore();
+      SharedPreferences.resetStatic();
+
+      await SharePromptService.noteDismissed(offer);
+      await SharePromptService.notePlannerShared(
+          ShareResultStatus.success, _today);
+
+      expect(events.map((e) => e[0]), [_dismissed]);
+      expect(SharePromptService.sharedInThisRun(_todayKey), isTrue);
+    });
 
     test('기기에 적는 것은 날짜 셋뿐이다 — 이름은 share_prompt_로 시작한다', () async {
       final offer = (await evaluate())!;
@@ -727,6 +781,38 @@ void main() {
       // 다시 켠 뒤의 카드는 다른 값으로 만들어질 수 있다 — 그래도 같은 날이면 세지 않는다.
       await SharePromptService.noteShown(offerAt(_tonight(23, 30),
           trigger: SharePromptTrigger.eveningOpen, minutes: 400));
+
+      expect(events, [
+        [_shown, props('timer_stop', 21, 245)],
+      ]);
+    });
+
+    for (final throws in [false, true]) {
+      test('보였다고 기기에 못 적어도(${throws ? '예외' : 'false'}) 이 실행에서는 한 번만 센다',
+          () async {
+        SharedPreferencesStorePlatform.instance = _FailingStore(throws: throws);
+        SharedPreferences.resetStatic();
+        final offer = offerAt(_tonight(21, 40));
+
+        await SharePromptService.noteShown(offer);
+        await SharePromptService.noteShown(offer);
+
+        expect(events, [
+          [_shown, props('timer_stop', 21, 245)],
+        ]);
+      });
+    }
+
+    test('기기 저장소를 열지 못해도 shown은 이 실행에서 한 번만 센다', () async {
+      // 저장소가 살아 있으면 SharedPreferences가 방금 적은 값을 스스로 기억해서 두 번째를 막는다.
+      // 저장소를 아예 못 열 때는 서비스가 메모리에 둔 날짜만이 두 번째를 막는다.
+      SharedPreferencesStorePlatform.instance = _UnreadableStore();
+      SharedPreferences.resetStatic();
+      final offer = offerAt(_tonight(21, 40));
+
+      await SharePromptService.noteShown(offer);
+      await SharePromptService.noteShown(offer);
+      await SharePromptService.noteShown(offer);
 
       expect(events, [
         [_shown, props('timer_stop', 21, 245)],
@@ -807,6 +893,16 @@ void main() {
       expect(cardClose, findsOneWidget);
     });
 
+    testWidgets('작은 카드다 — 높이가 넉넉한 자리에 놓여도 내용만큼만 차지한다', (tester) async {
+      // 이 테스트는 화면 높이(780)가 통째로 주어지는 자리에 카드를 놓는다. 투두 목록 안에서는
+      // 높이가 정해져 있지 않아 드러나지 않던 것 — 캡처(scripts/capture_share_prompt.sh)에서 봤다.
+      await pumpCard(tester);
+
+      final size = tester.getSize(find.byType(SharePromptCard));
+      expect(size.width, 360 - 40, reason: '좌우 여백 20씩을 뺀 폭');
+      expect(size.height, lessThan(110));
+    });
+
     testWidgets('[공유]와 [닫기]는 각자의 일만 알린다', (tester) async {
       var shared = 0, closed = 0;
       await pumpCard(tester,
@@ -855,9 +951,11 @@ void main() {
 
       expect(card, findsOneWidget);
       expect(find.text('오늘 기록 3시간'), findsOneWidget);
-      // 카드는 목록 위에 놓인다.
+      // 카드는 목록 위에 놓인다 — 작게(할 일 두 줄이 그 아래에 그대로 보인다).
       expect(tester.getTopLeft(card).dy,
           lessThan(tester.getTopLeft(find.text('근무')).dy));
+      expect(tester.getSize(find.byType(SharePromptCard)).height, lessThan(110));
+      expect(find.text('헬스'), findsOneWidget);
       expect(shareEvents(), [
         [_shown, props('evening_open', 22, 180)],
       ]);
@@ -899,6 +997,21 @@ void main() {
       expect(card, findsNothing);
       expect(shareEvents(), isEmpty);
       expect(_server.historyReads, hasLength(1), reason: '서버까지는 물어봤다');
+    });
+
+    testWidgets('지난 하루의 기록이 할 일 여럿에 나뉘어 있어도 하루로 더한다', (tester) async {
+      seedThreeHourDay();
+      // 지난 7일 — 하루에 할 일 둘, 5시간씩(하루 10시간). 따로 세면 5시간이라 오늘 3시간이 절반을 넘는다.
+      for (var d = 1; d <= 7; d++) {
+        _server.addDay(_daysAgo(d), 300, text: '오전');
+        _server.addDay(_daysAgo(d), 300, text: '오후');
+      }
+      await openTodoScreen(tester);
+
+      expect(find.text('근무'), findsOneWidget);
+      expect(_server.historyReads, hasLength(1));
+      expect(card, findsNothing);
+      expect(shareEvents(), isEmpty);
     });
 
     testWidgets('평소와 비슷한 날에는 카드가 뜬다 — 지난 기록이 있어도', (tester) async {
@@ -957,8 +1070,38 @@ void main() {
       await openTodoScreen(tester);
       expect(card, findsOneWidget);
       await resumeApp(tester);
+      await resumeApp(tester);
       expect(card, findsOneWidget);
 
+      expect(shareEvents(), [
+        [_shown, props('evening_open', 22, 180)],
+      ]);
+      expect(_server.historyReads, hasLength(2),
+          reason: '화면을 열 때마다 한 번 — 카드가 떠 있는 동안에는 돌아와도 다시 묻지 않는다');
+    });
+
+    testWidgets('지난 기록을 읽는 사이에 다른 날로 넘어가면 띄우지 않고 shown도 세지 않는다',
+        (tester) async {
+      seedThreeHourDay();
+      final gate = Completer<void>();
+      _server.historyGate = gate;
+      await openTodoScreen(tester);
+      expect(_server.historyReads, hasLength(1), reason: '읽기는 시작됐다');
+      expect(card, findsNothing, reason: '아직 답이 안 왔다');
+
+      await tester.tap(dayCell(_otherDayThisWeek));
+      await settle(tester);
+      gate.complete();
+      await settle(tester);
+      expect(card, findsNothing);
+      expect(shareEvents(), isEmpty, reason: '보이지 않은 카드를 보였다고 셌다');
+
+      // 오늘로 돌아와도 그 답으로 뒤늦게 뜨지 않는다. 다음에 물을 때(앱으로 돌아옴) 뜬다.
+      await tester.tap(dayCell(_today));
+      await settle(tester);
+      expect(card, findsNothing);
+      await resumeApp(tester);
+      expect(card, findsOneWidget);
       expect(shareEvents(), [
         [_shown, props('evening_open', 22, 180)],
       ]);
@@ -1015,14 +1158,17 @@ void main() {
     testWidgets('다른 날을 보는 동안에는 안 보이고, 오늘로 돌아오면 다시 보인다 — shown은 한 번',
         (tester) async {
       seedThreeHourDay();
+      // 옮겨 가 볼 날에도 기록이 넉넉하다(4시간) — 기록이 없어서 안 보이는 것과 가르려고.
+      _server.addDay(_otherDayThisWeek, 240, text: '다른 날의 일');
       await openTodoScreen(tester);
       expect(card, findsOneWidget);
 
-      await tester.tap(find.text('${_otherDayThisWeek.day}'));
+      await tester.tap(dayCell(_otherDayThisWeek));
       await settle(tester);
+      expect(find.text('다른 날의 일'), findsOneWidget, reason: '그 날의 목록이 보인다');
       expect(card, findsNothing);
 
-      await tester.tap(find.text('${_today.day}'));
+      await tester.tap(dayCell(_today));
       await settle(tester);
       expect(card, findsOneWidget);
       expect(shareEvents(), hasLength(1));
@@ -1032,7 +1178,7 @@ void main() {
       SharePromptService.debugNow = () => _tonight(15, 0);
       seedThreeHourDay();
       await openTodoScreen(tester);
-      await tester.tap(find.text('${_otherDayThisWeek.day}'));
+      await tester.tap(dayCell(_otherDayThisWeek));
       await settle(tester);
 
       SharePromptService.debugNow = () => _tonight(22, 0);
@@ -1041,6 +1187,106 @@ void main() {
       expect(card, findsNothing);
       expect(shareEvents(), isEmpty);
       expect(_server.historyReads, isEmpty);
+    });
+
+    testWidgets('플래너 화면이 덮고 있을 때 앱으로 돌아오면 묻지 않는다 — 가려진 카드를 세지 않는다',
+        (tester) async {
+      SharePromptService.debugNow = () => _tonight(15, 0);
+      seedThreeHourDay();
+      await openTodoScreen(tester);
+      await tester.tap(find.widgetWithText(TextButton, '플래너'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(PlannerScreen), findsOneWidget);
+
+      SharePromptService.debugNow = () => _tonight(22, 0);
+      await resumeApp(tester);
+      expect(shareEvents(), isEmpty, reason: '투두 화면은 플래너에 가려져 있다');
+      expect(_server.historyReads, isEmpty);
+
+      // 플래너에서 돌아오는 것만으로는 띄우지 않는다(방금 플래너를 보고 공유하지 않은 사람이다).
+      // 다음에 앱으로 돌아왔을 때 띄운다.
+      await leavePlanner(tester);
+      expect(card, findsNothing);
+      await resumeApp(tester);
+      expect(card, findsOneWidget);
+      expect(shareEvents(), [
+        [_shown, props('evening_open', 22, 180)],
+      ]);
+    });
+
+    testWidgets('지난 기록을 읽는 사이에 플래너 화면을 열면 띄우지 않고 shown도 세지 않는다',
+        (tester) async {
+      seedThreeHourDay();
+      final gate = Completer<void>();
+      _server.historyGate = gate;
+      await openTodoScreen(tester);
+      expect(_server.historyReads, hasLength(1), reason: '읽기는 시작됐다');
+
+      await tester.tap(find.widgetWithText(TextButton, '플래너'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      gate.complete();
+      await settle(tester);
+      expect(shareEvents(), isEmpty, reason: '가려진 카드를 보였다고 셌다');
+
+      await leavePlanner(tester);
+      expect(card, findsNothing);
+      await resumeApp(tester);
+      expect(card, findsOneWidget);
+      expect(shareEvents(), hasLength(1));
+    });
+
+    testWidgets('날이 바뀐 뒤에는 어제의 카드를 그리지 않는다 — 묻는 때가 오지 않아도', (tester) async {
+      seedThreeHourDay();
+      await openTodoScreen(tester);
+      expect(card, findsOneWidget);
+
+      // 자정이 지났다(앱은 켜 둔 채). 다른 날을 봤다가 어제 목록으로 돌아온다 — 묻는 때(화면을 엶 ·
+      // 앱으로 돌아옴 · 타이머 정지)는 오지 않았고 화면만 다시 그려졌다.
+      SharePromptService.debugNow =
+          () => DateTime(_today.year, _today.month, _today.day + 1, 22);
+      await tester.tap(dayCell(_otherDayThisWeek));
+      await settle(tester);
+      await tester.tap(dayCell(_today));
+      await settle(tester);
+      expect(find.text('근무'), findsOneWidget, reason: '어제(카드가 떴던 날)의 목록이다');
+      expect(card, findsNothing);
+      expect(shareEvents(), hasLength(1), reason: '처음 뜬 것 하나뿐');
+    });
+
+    testWidgets('앱을 끄지 않고 하루를 넘겨도 다음 날 밤에 그날의 카드를 띄운다 — 어제 것은 버린다',
+        (tester) async {
+      // 같은 주의 이틀(진짜 오늘과 그 옆 날)을 차례로 '오늘'로 삼는다. 화면은 오늘을 서비스의
+      // 시계로 본다 — 앞날의 카드를 닫지도 공유하지도 않고 둔 채 뒷날 밤이 된다.
+      final days = [_today, _otherDayThisWeek]..sort();
+      final first = days[0], second = days[1];
+      DateTime night(DateTime d) => DateTime(d.year, d.month, d.day, 22);
+      _server.addDay(first, 180, text: '앞날의 일');
+      _server.addDay(second, 200, text: '뒷날의 일');
+
+      SharePromptService.debugNow = () => night(first);
+      await openTodoScreen(tester);
+      await tester.tap(dayCell(first));
+      await settle(tester);
+      await resumeApp(tester);
+      expect(find.text('앞날의 일'), findsOneWidget);
+      expect(card, findsOneWidget);
+      expect(find.text('오늘 기록 3시간'), findsOneWidget);
+
+      SharePromptService.debugNow = () => night(second);
+      await tester.tap(dayCell(second));
+      await settle(tester);
+      expect(find.text('뒷날의 일'), findsOneWidget);
+      expect(card, findsNothing, reason: '어제의 카드다');
+
+      await resumeApp(tester);
+      expect(card, findsOneWidget, reason: '어제 카드를 쥐고 있어서 오늘 것을 묻지 않았다');
+      expect(find.text('오늘 기록 3시간 20분'), findsOneWidget);
+      expect(shareEvents(), [
+        [_shown, props('evening_open', 22, 180)],
+        [_shown, props('evening_open', 22, 200)],
+      ]);
     });
 
     testWidgets('기록 달린 할 일을 지워 2시간이 안 되면 카드를 내린다', (tester) async {
