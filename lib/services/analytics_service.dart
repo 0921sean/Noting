@@ -175,7 +175,7 @@ class AnalyticsService {
   }
 
   // ── 코어 6개 ─────────────────────────────────────────────────────────────
-  static Future<void> signUp() => _send('sign_up');
+  static Future<void> signUp(SignUpMethod method) => _send('sign_up', props: {'method': method.wire});
   static Future<void> onboardingCompleted() => _send('onboarding_completed');
   static Future<void> appOpen(String source) =>
       _send('app_open', props: {'source': source});
@@ -298,5 +298,27 @@ enum PlannerShareFormat {
   story('story');
 
   const PlannerShareFormat(this.wire);
+  final String wire;
+}
+
+/// 어떤 방법으로 가입했는지 — `sign_up`의 `method` 속성 (#97).
+///
+/// 파일 끝에 둔 이유는 [SignupSource]와 같다(위쪽 줄 번호를 밀지 않으려고 — `signUp`도 한 줄
+/// 그대로 그 자리에 있다). PostHog에 나가는 문자열은 [wire]다.
+///
+/// ⚠️ 이 속성이 없는 `sign_up`은 #97 전 빌드가 보낸 것이다(그때는 이메일 가입뿐이었다).
+/// 방법별로 셀 때 '속성 없음'을 `email`에 합쳐 읽는다.
+///
+/// ⚠️ 두 값은 세는 기준이 다르다. `email`은 가입 버튼을 눌러 서버가 받아들일 때마다 찍힌다 —
+/// 이미 가입된 주소로 또 눌러도 찍힌다(#93 때 적어 둔 것, 고치지 않았다). `google`은 서버가
+/// 계정을 **새로 만들었다고 판정될 때만** 찍힌다(`GoogleAuthService.isNewAccount`).
+enum SignUpMethod {
+  /// 이메일 + 비밀번호 (확인 메일을 보내는 가입)
+  email('email'),
+
+  /// 'Google로 계속하기'로 처음 들어온 계정
+  google('google');
+
+  const SignUpMethod(this.wire);
   final String wire;
 }

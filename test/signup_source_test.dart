@@ -477,14 +477,14 @@ void main() {
           reason: '순서: 가입 → 문항 → 확인 메일 안내');
       expect(find.byType(TextField), findsNothing, reason: '문항이 가입 칸을 대신한다');
       expect(sent, [
-        ['sign_up', <String, Object>{}],
+        ['sign_up', {'method': 'email'}],
       ], reason: '문항을 보기만 해서는 signup_source가 나가지 않는다');
 
       await tester.tap(find.text('인스타그램 스토리 · 공유된 플래너 이미지'));
       await tester.pumpAndSettle();
 
       expect(sent, [
-        ['sign_up', <String, Object>{}],
+        ['sign_up', {'method': 'email'}],
         ['signup_source', {'source': 'shared_image'}],
       ]);
       expectMailNotice();
