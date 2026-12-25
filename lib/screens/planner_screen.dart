@@ -57,15 +57,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
     if (format != null) _shareOnceSettled(format);
   }
 
-  // 화면이 다 넘어와 그려진 프레임 뒤에 공유를 시작한다(#99). 넘어오는 동안에는 기다린다 —
-  // 첫 프레임에는 새 화면이 아직 그려지지 않아(Hero 자리를 재려고 offstage로 놓인다) 찍을 그림이 없다.
-  // 기다리는 동안의 프레임은 화면 전환이 만든다. 전환이 끝나기 전에 화면을 나가면 그만둔다.
+  // 화면이 다 넘어온 뒤에 공유를 시작한다(#99). 넘어오는 동안에는 기다린다 — 새로 올린 화면은
+  // 첫 프레임에 아직 그려지지 않아 찍을 그림이 없고(재 보면 그 프레임 뒤에도 그릴 것이 남아 있다),
+  // 넘어오는 도중에 공유 창이 튀어나오지도 않게 한다. 기다리는 동안의 프레임은 화면 전환이 만든다.
+  // 전환이 끝나기 전에 화면을 나가면 그만둔다.
   void _shareOnceSettled(PlannerShareFormat format) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final route = ModalRoute.of(context);
-      final settled = route == null ||
-          (!route.offstage && (route.animation?.isCompleted ?? true));
+      final settled = ModalRoute.of(context)?.animation?.isCompleted ?? true;
       if (settled) {
         _exportImage(format);
       } else {
