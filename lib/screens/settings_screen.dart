@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/analytics_service.dart';
 import '../services/category_service.dart';
+import '../services/google_auth_service.dart';
 import '../services/notification_service.dart';
 import '../feature_flags.dart';
 import '../utils/tour.dart';
@@ -158,6 +159,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _signingOut = true);
     try {
       await Supabase.instance.client.auth.signOut();
+      // 구글로 들어온 사람이면 기기의 구글 로그인 상태도 지운다 (#97) — 다음에 구글 버튼을
+      // 누르면 계정을 다시 고른다. 던지지 않고, 구글 버튼이 없는 빌드에서는 아무 일도 안 한다.
+      await GoogleAuthService.signOut();
       await AnalyticsService.reset();
       await CategoryService.resetMigrationFlag();
       if (!mounted) return;
@@ -313,6 +317,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       (_) => false,
     );
     unawaited(Supabase.instance.client.auth.signOut());
+    unawaited(GoogleAuthService.signOut()); // 로그아웃과 같은 정리 (#97)
     unawaited(AnalyticsService.reset());
     unawaited(CategoryService.resetMigrationFlag());
   }
