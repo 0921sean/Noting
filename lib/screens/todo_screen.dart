@@ -1244,6 +1244,9 @@ class _TodoScreenState extends State<TodoScreen> with WidgetsBindingObserver {
   Future<void> _checkSharePrompt(SharePromptTrigger trigger) async {
     if (!kSharePromptEnabled) return;
     if (_sharePrompt != null || _sharePromptChecking) return;
+    // 이 화면 위에 다른 화면이 덮여 있으면(플래너 · 창) 묻지 않는다 — 가려져 보이지 않는
+    // 카드를 '보였다'고 세지 않게. 덮은 것이 걷힌 뒤 다음에 물을 때 본다.
+    if (_coveredByAnotherRoute) return;
     final todayKey = _key(_today());
     // 오늘의 기록을 아직 못 읽었으면(null) 묻지 않는다 — 다음 기회에 다시 본다.
     final records = _recordsByDate[todayKey];
@@ -1255,9 +1258,10 @@ class _TodoScreenState extends State<TodoScreen> with WidgetsBindingObserver {
         todayRecords: records.values.expand((list) => list),
         readRecordsBetween: SupabaseService.readTimeRecordsBetween,
       );
-      // 서버를 읽는 사이에 다른 날짜로 넘어갔으면 띄우지 않는다 — 보이지 않은 카드를
-      // '보였다'고 세지 않게.
+      // 서버를 읽는 사이에 다른 날짜로 넘어갔거나 다른 화면이 덮였으면 띄우지 않는다 —
+      // 보이지 않은 카드를 '보였다'고 세지 않게.
       if (offer == null || !mounted || _selKey != offer.dayKey) return;
+      if (_coveredByAnotherRoute) return;
       setState(() => _sharePrompt = offer);
       unawaited(SharePromptService.noteShown(offer));
     } catch (_) {
@@ -1266,6 +1270,9 @@ class _TodoScreenState extends State<TodoScreen> with WidgetsBindingObserver {
       _sharePromptChecking = false;
     }
   }
+
+  bool get _coveredByAnotherRoute =>
+      ModalRoute.of(context)?.isCurrent == false;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
