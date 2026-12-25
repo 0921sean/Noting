@@ -188,7 +188,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static const _protectedEmails = {'0921sean@gmail.com'};
 
   Future<void> _deleteAccount() async {
-    final cs = Theme.of(context).colorScheme;
     // 본인 운영 계정 보호 (서버에도 동일 체크 있음)
     final email =
         Supabase.instance.client.auth.currentUser?.email?.toLowerCase();
@@ -201,56 +200,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ));
       return;
     }
-    final controller = TextEditingController();
+    // 입력칸의 컨트롤러는 확인 창이 직접 갖는다 (#100) — 아래 _DeleteAccountDialog.
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: cs.surface,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('계정 삭제',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '계정과 모든 메모·투두·시간 기록이 영구 삭제돼요.\n'
-                '되돌릴 수 없어요.\n\n'
-                '진행하려면 아래에 "삭제"라고 입력해주세요.',
-                style: TextStyle(fontSize: 13, height: 1.55),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: '삭제',
-                  isDense: true,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                ),
-                style: const TextStyle(fontSize: 14),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('취소',
-                  style: TextStyle(color: cs.onSurface.withOpacity(0.5))),
-            ),
-            TextButton(
-              onPressed: () =>
-                  Navigator.of(ctx).pop(controller.text.trim() == '삭제'),
-              child: Text('영구 삭제', style: TextStyle(color: cs.error)),
-            ),
-          ],
-        );
-      },
+      builder: (_) => const _DeleteAccountDialog(),
     );
-    controller.dispose();
     if (confirmed != true || !mounted) return;
 
     // 비동기 작업 전에 navigator/messenger 캡처 — 위젯 dispose 중 context 참조
@@ -685,6 +639,76 @@ class _WarmSwitchTile extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// 계정 삭제 확인 창 — "삭제"라고 적고 [영구 삭제]를 눌러야 true로 닫힌다.
+///
+/// 입력칸의 컨트롤러를 이 창이 직접 갖는다 (#100). 전에는 부르는 쪽이 `showDialog`가 끝나자마자
+/// 정리했는데, 그 Future는 창이 **닫히기 시작할 때** 끝난다 — 창은 닫히는 애니메이션 동안 아직
+/// 화면에 있고, 그 안의 입력칸이 이미 정리된 컨트롤러를 썼다. State가 가지면 창이 화면에서
+/// 실제로 사라질 때 같이 정리된다. 문구 · 모양 · 닫히는 값은 전과 같다.
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return AlertDialog(
+      backgroundColor: cs.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Text('계정 삭제',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '계정과 모든 메모·투두·시간 기록이 영구 삭제돼요.\n'
+            '되돌릴 수 없어요.\n\n'
+            '진행하려면 아래에 "삭제"라고 입력해주세요.',
+            style: TextStyle(fontSize: 13, height: 1.55),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: '삭제',
+              isDense: true,
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            style: const TextStyle(fontSize: 14),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text('취소',
+              style: TextStyle(color: cs.onSurface.withOpacity(0.5))),
+        ),
+        TextButton(
+          onPressed: () =>
+              Navigator.of(context).pop(_controller.text.trim() == '삭제'),
+          child: Text('영구 삭제', style: TextStyle(color: cs.error)),
+        ),
+      ],
     );
   }
 }

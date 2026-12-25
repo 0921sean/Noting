@@ -248,4 +248,147 @@ void main() {
       expect(find.text('설정을 저장하지 못했어요. 다시 시도해주세요'), findsOneWidget);
     });
   });
+  // ── 계정 삭제 확인 창 (#100) ────────────────────────────────────────────────
+  // 창이 닫히는 동안 이미 dispose한 TextEditingController를 입력칸이 쓰던 것을 고쳤다 —
+  // 컨트롤러를 창이 직접 갖고, 창이 화면에서 사라질 때 같이 정리한다. 동작은 그대로다.
+  //
+  // 이 묶음은 창을 열고 닫는 데까지만 본다. 무엇을 적고 어느 버튼을 눌러야 서버에 삭제를 요청하는지
+  // (그리고 그 뒤의 로그아웃)는 요청을 세는 서버 대역이 있는 test/google_sign_in_test.dart
+  // '로그아웃 · 계정 삭제' 묶음이 본다.
+  group('계정 삭제 확인 창', () {
+    final confirmField = find.widgetWithText(TextField, '삭제');
+    final cancelButton = find.widgetWithText(TextButton, '취소');
+    final deleteButton = find.widgetWithText(TextButton, '영구 삭제');
+
+    Future<void> openDeleteDialog(WidgetTester tester) async {
+      await openSettings(tester);
+      await tester.scrollUntilVisible(find.text('계정 삭제'), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('계정 삭제'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('문구 · 입력칸 · 버튼 둘', (tester) async {
+      await openDeleteDialog(tester);
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+          find.text('계정과 모든 메모·투두·시간 기록이 영구 삭제돼요.\n'
+              '되돌릴 수 없어요.\n\n'
+              '진행하려면 아래에 "삭제"라고 입력해주세요.'),
+          findsOneWidget);
+      expect(confirmField, findsOneWidget);
+      expect(cancelButton, findsOneWidget);
+      expect(deleteButton, findsOneWidget);
+      // 입력칸에 바로 커서가 간다.
+      expect(tester.widget<TextField>(confirmField).autofocus, isTrue);
+    });
+
+    testWidgets('색은 설정 화면이 입고 있는 테마에서 온다 — 화면이 앱과 다른 테마를 입고 있어도', (tester) async {
+      // 전에는 설정 화면의 색을 창에 넘겨줬고, 지금은 창이 스스로 읽는다. 둘이 같은 값인지 본다.
+      final appTheme = ThemeData(useMaterial3: true);
+      final screenTheme = ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+              seedColor: Colors.teal, brightness: Brightness.dark));
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: appTheme,
+        home: Theme(data: screenTheme, child: const SettingsScreen()),
+      ));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('계정 삭제'), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('계정 삭제'));
+      await tester.pumpAndSettle();
+
+      final colors = screenTheme.colorScheme;
+      expect(colors.surface, isNot(appTheme.colorScheme.surface),
+          reason: '두 테마가 같으면 아래가 아무것도 가르지 못한다');
+      expect(tester.widget<AlertDialog>(find.byType(AlertDialog)).backgroundColor,
+          colors.surface);
+      expect(tester.widget<Text>(find.text('영구 삭제')).style?.color, colors.error);
+      // 화면의 withOpacity(0.5)는 알파를 8비트로 반올림한다(128/255).
+      expect(tester.widget<Text>(find.text('취소')).style?.color,
+          colors.onSurface.withAlpha(128));
+    });
+
+    testWidgets('[취소]로 닫는 동안 오류가 없다 — 삭제로 넘어가지 않는다', (tester) async {
+      await openDeleteDialog(tester);
+      await tester.enterText(confirmField, '삭제');
+      await tester.tap(cancelButton);
+      // 닫히는 애니메이션의 프레임을 하나씩 넘긴다 — 고치기 전에는 여기서
+      // "A TextEditingController was used after being disposed."가 났다.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 30));
+        expect(tester.takeException(), isNull, reason: '닫히는 중 ${i + 1}번째 프레임');
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('계정 삭제 중...'), findsNothing);
+      expect(find.text('계정 삭제'), findsOneWidget, reason: '설정 화면에 그대로 있다');
+    });
+
+    for (final typed in ['', '지우기', '삭제해', 'delete']) {
+      testWidgets('"삭제"가 아닌 것("$typed")을 적고 [영구 삭제]를 누르면 닫히기만 한다',
+          (tester) async {
+        await openDeleteDialog(tester);
+        if (typed.isNotEmpty) await tester.enterText(confirmField, typed);
+        await tester.tap(deleteButton);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.takeException(), isNull);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.text('계정 삭제 중...'), findsNothing);
+        expect(find.text('계정 삭제'), findsOneWidget);
+      });
+    }
+
+    testWidgets('창이 화면에서 사라지면 입력칸의 컨트롤러도 정리된다 — 그 전에는 살아 있다', (tester) async {
+      await openDeleteDialog(tester);
+      final controller = tester.widget<TextField>(confirmField).controller!;
+      await tester.tap(cancelButton);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 30));
+      // 닫히는 중 — 창이 아직 화면에 있고, 컨트롤러는 살아 있어야 한다(#100의 결함은 여기서 이미 정리했다).
+      expect(find.byType(AlertDialog), findsOneWidget);
+      controller.addListener(() {}); // 정리된 컨트롤러면 여기서 던진다
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      // 정리된 ChangeNotifier는 쓰려고 하면 던진다(디버그) — 흘리지 않고 정리했다는 뜻이다.
+      expect(() => controller.addListener(() {}), throwsFlutterError);
+    });
+
+    testWidgets('창을 다시 열면 입력칸은 비어 있다', (tester) async {
+      await openDeleteDialog(tester);
+      await tester.enterText(confirmField, '삭제');
+      await tester.tap(cancelButton);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('계정 삭제'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<TextField>(confirmField).controller!.text, isEmpty);
+    });
+
+    testWidgets('창 밖을 눌러 닫아도 오류가 없다', (tester) async {
+      await openDeleteDialog(tester);
+      await tester.enterText(confirmField, '삭제');
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('계정 삭제 중...'), findsNothing);
+    });
+  });
 }
