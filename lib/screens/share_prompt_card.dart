@@ -54,6 +54,8 @@ class SharePromptCard extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Column(
+              // 내용만큼만 — 기본값(max)이면 높이가 정해진 자리에서 카드가 그 높이를 다 차지한다.
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
