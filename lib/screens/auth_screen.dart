@@ -32,6 +32,8 @@ class _AuthScreenState extends State<AuthScreen> {
   // 'Google로 계속하기'를 누른 뒤부터 (#97). 취소 · 실패하면 false로 돌아가고, 홈으로 보낼 때는
   // 화면이 통째로 바뀌므로 true인 채로 둔다 — 늦게 도착한 signedIn이 홈을 한 번 더 띄우지 않게.
   bool _googleFlow = false;
+  // 홈으로 이미 보냈다 (#101). 화면이 통째로 바뀌므로 false로 되돌리는 곳은 없다.
+  bool _wentHome = false;
 
   /// 요청이 가는 중 — 이메일 쪽이든 구글 쪽이든. 버튼 · 탭을 잠그는 데 쓴다.
   bool get _busy => _loading || _googleFlow;
@@ -57,7 +59,15 @@ class _AuthScreenState extends State<AuthScreen> {
     });
   }
 
+  /// 홈으로 보낸다 — 이 화면에서 **한 번만** (#101).
+  ///
+  /// 부르는 곳이 넷이고(signedIn 리스너 · [_submit] · 구글 흐름 둘) 로그인 한 번에 둘이 겹친다.
+  /// 어느 쪽이 먼저 오는지는 길마다 다르다 — 이메일 로그인은 [_submit]이 먼저고 signedIn이
+  /// 뒤따르며, 가입이 세션을 바로 주면 그 반대다(테스트에서 잰 순서). 그래서 리스너를 막지 않고
+  /// 여기서 두 번째를 건너뛴다 — 메일의 링크로 돌아온 로그인은 리스너만 보내 줄 수 있다.
   void _goHome() {
+    if (_wentHome) return;
+    _wentHome = true;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
           builder: AuthScreen.debugHomeBuilder ?? (_) => const HomeScreen()),
@@ -224,7 +234,8 @@ class _AuthScreenState extends State<AuthScreen> {
     // 구글 창이 떠 있는 사이 다른 길로 로그인이 됐을 수 있다(확인 메일의 링크로 돌아온 경우).
     // 그 signedIn은 initState의 리스너가 흘려보냈으므로, 막아 둔 화면 전환을 여기서 대신 한다.
     // 이때는 _googleFlow를 켠 채로 둔다 — signedIn이 아직 배달 중일 수 있어서, 끄면 리스너가
-    // 홈을 한 번 더 띄운다(테스트에서 실제로 두 번 떴다).
+    // 홈으로 한 번 더 보낸다(#97 때 테스트에서 실제로 두 번 떴다. #101부터는 _goHome이 그
+    // 두 번째를 건너뛰므로 겹으로 막는 셈이다).
     if (Supabase.instance.client.auth.currentSession != null) {
       _goHome();
       return true;

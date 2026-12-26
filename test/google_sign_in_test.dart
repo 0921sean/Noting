@@ -202,6 +202,14 @@ final _idTokenRequests = <Map<String, dynamic>>[];
 bool _passwordLoginSucceeds = false;
 int _passwordRequests = 0;
 
+/// 이메일 가입(`/signup`)이 세션을 바로 주는지 (#101). 기본은 지금 운영 설정처럼 주지 않는다 —
+/// 확인 메일을 기다리는 사용자만 돌려준다. true는 메일 확인을 끈 서버다.
+bool _signUpGivesSession = false;
+int _signUpRequests = 0;
+
+/// 메일의 링크로 돌아왔을 때 주소의 code를 세션으로 바꾸는 요청 수 (#101).
+int _mailLinkExchanges = 0;
+
 /// 계정 삭제(Edge Function `delete_account`) 요청 수와, 서버가 받아 줄지(기본은 받아 준다).
 int _deleteAccountRequests = 0;
 bool _deleteAccountSucceeds = true;
@@ -250,6 +258,18 @@ Map<String, dynamic> _session({
     };
 
 const _now = '2026-12-25T03:00:00.500000Z';
+
+/// 이메일 가입 응답 (#101). 메일 확인을 쓰는 서버는 세션 없이 사용자만 돌려준다 — identities가
+/// 하나면 새 계정이다(signup_source_test의 가짜 서버와 같은 모양). 끈 서버는 세션째로 준다.
+Map<String, dynamic> _signUpResponse() {
+  final session =
+      _session(createdAt: _now, signedInAt: _now, providers: ['email']);
+  if (_signUpGivesSession) return session;
+  return Map<String, dynamic>.of(session['user'] as Map<String, dynamic>)
+    ..remove('email_confirmed_at')
+    ..remove('last_sign_in_at')
+    ..['confirmation_sent_at'] = _now;
+}
 
 Map<String, dynamic> _sessionFor(_Reply reply) => switch (reply) {
       // 계정을 만든 바로 그 요청에서 세션이 나온다 — 두 시각이 1초 안이다.
@@ -324,6 +344,20 @@ Future<http.Response> _serve(http.Request request) async {
       });
     }
   }
+  if (request.method == 'POST' && path == '/auth/v1/token' && grant == 'pkce') {
+    _mailLinkExchanges++;
+    return json(
+        200,
+        _session(
+          createdAt: '2026-12-25T02:50:00Z',
+          signedInAt: _now,
+          providers: ['email'],
+        ));
+  }
+  if (request.method == 'POST' && path == '/auth/v1/signup') {
+    _signUpRequests++;
+    return json(200, _signUpResponse());
+  }
   if (request.method == 'POST' && path == '/auth/v1/logout') {
     return http.Response('', 204, request: request);
   }
@@ -364,6 +398,29 @@ class _RouteCounter extends NavigatorObserver {
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
       replaced++;
+}
+
+/// 홈 자리 — 몇 번 **만들어졌는지** 센다 (#101). 진짜 HomeScreen은 만들어질 때(initState)
+/// 처음 읽기를 시작하므로, 이 수가 곧 그 읽기가 나가는 횟수다.
+class _HomeProbe extends StatefulWidget {
+  const _HomeProbe();
+
+  static int created = 0;
+
+  @override
+  State<_HomeProbe> createState() => _HomeProbeState();
+}
+
+class _HomeProbeState extends State<_HomeProbe> {
+  @override
+  void initState() {
+    super.initState();
+    _HomeProbe.created++;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      const Scaffold(body: Center(child: Text(_home)));
 }
 
 // ── 공식 SVG 경로를 그대로 그리는 대조용 그림 ─────────────────────────────────────
@@ -474,6 +531,9 @@ void main() {
     _idTokenRequests.clear();
     _passwordLoginSucceeds = false;
     _passwordRequests = 0;
+    _signUpGivesSession = false;
+    _signUpRequests = 0;
+    _mailLinkExchanges = 0;
     _deleteAccountRequests = 0;
     _deleteAccountSucceeds = true;
 
@@ -780,9 +840,8 @@ void main() {
       expect(google.inits, isEmpty);
       expect(google.authenticates, 0);
       expect(_idTokenRequests, isEmpty);
-      // 홈을 띄운 횟수(routes.replaced)는 여기서 보지 않는다. 재 보면 2다 — _submit과 signedIn
-      // 리스너가 한 번씩 띄운다. 이메일 로그인의 전부터 있던 동작이고(이 PR은 그 두 줄을
-      // _goHome으로 묶기만 했다) 이번 범위가 아니라 고치지 않았다. PR의 '발견한 것'에 적었다.
+      // 고치기 전에는 2였다 (#101) — _submit과 signedIn 리스너가 한 번씩 띄웠다.
+      expect(routes.replaced, 1, reason: '홈은 한 번만 띄운다');
     });
 
     testWidgets('틀린 비밀번호의 안내도 그대로다', (tester) async {
@@ -794,6 +853,150 @@ void main() {
       // 구글 버튼은 그대로 눌린다.
       expect(tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
           isNotNull);
+    });
+  });
+
+  // 홈으로 보내는 곳은 넷이다 — signedIn 리스너 · _submit · 구글 흐름 둘. 로그인 한 번에 둘이
+  // 겹쳐도 화면 교체는 한 번이어야 한다. 구글 쪽은 다른 묶음들이 본다(routes.replaced == 1).
+  // 여기서는 이메일 쪽과, 화면이 아니라 리스너가 보내는 길(메일의 링크)을 본다.
+  //
+  // 메일의 링크는 이렇게 흉내 낸다: 실제로는 기기가 링크를 앱에 넘기고(app_links) supabase_flutter가
+  // 받아 `getSessionFromUrl`을 부른다 — 주소의 code를 세션으로 바꾸고 signedIn을 내보낸다.
+  // 그 함수를 직접 부른다. **기기의 링크 수신은 여기 없다.**
+  group('홈은 한 번만 띄운다 (#101)', () {
+    const mailNotice = '확인 메일을 보냈어요';
+
+    setUp(() {
+      _HomeProbe.created = 0;
+      AuthScreen.debugHomeBuilder = (_) => const _HomeProbe();
+    });
+
+    Future<void> submitEmail(WidgetTester tester, {bool settle = true}) async {
+      await tester.enterText(
+          find.widgetWithText(TextField, '이메일'), 'someone@gmail.com');
+      await tester.enterText(find.widgetWithText(TextField, '비밀번호'), 'abcdefgh');
+      await tester.tap(find.byType(FilledButton));
+      settle ? await tester.pumpAndSettle() : await tester.pump();
+    }
+
+    /// 메일의 확인 링크를 눌러 앱으로 돌아왔다 — 화면은 누르지 않고 signedIn만 온다.
+    Future<void> returnViaMailLink(WidgetTester tester) async {
+      final exchanged = Supabase.instance.client.auth.getSessionFromUrl(
+          Uri.parse('io.supabase.noting://login-callback/?code=test-auth-code'));
+      await tester.pumpAndSettle();
+      await exchanged;
+    }
+
+    void expectHomeOnce() {
+      expect(find.text(_home), findsOneWidget);
+      expect(routes.replaced, 1, reason: '화면 교체는 한 번');
+      expect(_HomeProbe.created, 1, reason: '홈 화면이 만들어지는 것도 한 번');
+    }
+
+    testWidgets('이메일 로그인 — 홈 화면은 한 번만 만들어진다', (tester) async {
+      _passwordLoginSucceeds = true;
+      await openAuth(tester);
+      await submitEmail(tester);
+
+      expect(_passwordRequests, 1);
+      expectHomeOnce();
+      expect(eventNames(), [r'$identify']);
+    });
+
+    testWidgets('가입 → 문항 → 확인 메일 안내 → 메일의 링크로 돌아옴: 홈 한 번', (tester) async {
+      await openAuth(tester, signUpTab: true);
+      await submitEmail(tester);
+
+      // 여기까지는 #93 그대로다 — 문항이 먼저, 답한 뒤에 확인 메일 안내. 홈으로 가지 않는다.
+      expect(_signUpRequests, 1);
+      expect(find.text(_question), findsOneWidget);
+      expect(find.textContaining(mailNotice), findsNothing);
+      await tester.tap(find.text('지인 소개'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(mailNotice), findsOneWidget);
+      expect(find.text('돌아왔어요?'), findsOneWidget);
+      expect(routes.replaced, 0);
+      expect(_HomeProbe.created, 0);
+
+      await returnViaMailLink(tester);
+
+      expect(_mailLinkExchanges, 1);
+      expect(_passwordRequests, 0, reason: '화면의 로그인 버튼은 누르지 않았다');
+      expectHomeOnce();
+      expect(sent, [
+        ['sign_up', {'method': 'email'}],
+        ['signup_source', {'source': 'friend'}],
+      ]);
+    });
+
+    testWidgets('앱을 다시 켠 뒤 메일의 링크로 돌아옴 — 이 화면에서는 아무것도 누르지 않았다: 홈 한 번',
+        (tester) async {
+      await openAuth(tester, signUpTab: true);
+      await submitEmail(tester);
+      await tester.tap(find.text('건너뛰기'));
+      await tester.pumpAndSettle();
+
+      // 새 로그인 화면 — 이 화면의 _submit은 한 번도 돌지 않는다. 홈으로 보낼 것은 리스너뿐이다.
+      await openAuth(tester);
+      expect(find.text('돌아왔어요?'), findsOneWidget);
+      expect(routes.replaced, 0);
+
+      await returnViaMailLink(tester);
+
+      expect(_mailLinkExchanges, 1);
+      expect(_passwordRequests, 0);
+      expectHomeOnce();
+    });
+
+    testWidgets('문항이 떠 있는 동안 메일의 링크로 돌아옴: 답을 기다리지 않고 홈 한 번', (tester) async {
+      await openAuth(tester, signUpTab: true);
+      await submitEmail(tester);
+      expect(find.text(_question), findsOneWidget);
+
+      await returnViaMailLink(tester);
+
+      expectHomeOnce();
+      expect(find.text(_question), findsNothing);
+      expect(find.byType(SnackBar), findsNothing,
+          reason: '기다리던 _submit은 화면이 사라진 것을 보고 그냥 끝난다');
+      expect(sent, [
+        ['sign_up', {'method': 'email'}],
+      ], reason: '답하지 않은 것을 건너뛰었다고 보내지 않는다');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('가입이 세션을 바로 주는 서버(메일 확인 끔): 홈 한 번, 문항 없음', (tester) async {
+      _signUpGivesSession = true;
+      await openAuth(tester, signUpTab: true);
+      await submitEmail(tester);
+
+      expect(_signUpRequests, 1);
+      expectHomeOnce();
+      expect(find.text(_question), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(sent, [
+        ['sign_up', {'method': 'email'}],
+        [r'$identify', <String, Object>{}],
+      ]);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool(_askedKey), isNull);
+    });
+
+    testWidgets('홈으로 넘어가는 사이에 signedIn이 한 번 더 와도 홈은 한 번이다', (tester) async {
+      _passwordLoginSucceeds = true;
+      await openAuth(tester);
+      await submitEmail(tester, settle: false);
+      // 로그인은 끝났고 화면이 넘어가는 중이다 — 로그인 화면이 아직 살아서 signedIn을 듣는다.
+      expect(find.byType(AuthScreen), findsOneWidget);
+      expect(routes.replaced, greaterThan(0));
+
+      final again = Supabase.instance.client.auth
+          .signInWithPassword(email: 'someone@gmail.com', password: 'abcdefgh');
+      await tester.pumpAndSettle();
+      await again;
+
+      expect(_passwordRequests, 2);
+      expectHomeOnce();
     });
   });
 
