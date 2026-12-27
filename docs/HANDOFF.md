@@ -96,7 +96,7 @@ Supabase Auth → Confirm email ON. 미인증 계정은 로그인 자체가 안 
 |---|---|---|---|
 | 0~59 | 메모 리마인드 | 하루 3회(9시/15시/20시) × 20일 = 60슬롯 | note_id (숫자) |
 | 996 | 자정 플래너 | 매일 00:00 (`matchDateTimeComponents.time`) | `"planner"` |
-| 997 | 90분 nudge | 완료 후 90분 (활성 시간대만) | `"nudge"` |
+| 997 | 90분 nudge | 완료 후 90분 (활성 시간대만). **설정에서 켜야 예약된다 — 기본 꺼짐(#107)** | `"nudge"` |
 | 998 | 타이머 진행 배너 | 타이머 켜져있는 동안 ongoing | (없음) |
 
 **타이머 배너**: low importance · silent · ongoing · 30초마다 재게시

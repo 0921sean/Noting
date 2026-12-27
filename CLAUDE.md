@@ -150,7 +150,7 @@ lib/
 │   ├── share_prompt_card.dart # 하루 끝 "오늘 한 장" 카드(#99) — 투두 목록 맨 위의 글자 카드([공유] [닫기]). kSharePromptEnabled(기본 꺼짐) 뒤. 띄울지는 이 위젯이 모른다 — todo_screen이 묻고 서비스가 정한다
 │   ├── one_line_input_screen.dart # 한 줄 입력 시험판(#65) — 문장 → 미리보기 → 확인 뒤 저장. kOneLineInputEnabled(기본 꺼짐) 뒤
 │   ├── planner_screen.dart   # 9:16 색깔 시간표, share_plus 공유
-│   ├── settings_screen.dart  # 알림 시간/계정 삭제/로그아웃/사용법/개인정보(방침 링크 · 사용 통계 보내기 스위치)
+│   ├── settings_screen.dart  # 알림 시간/계정 삭제/로그아웃/사용법/개인정보(방침 링크 · 사용 통계 보내기 스위치) · 알림 묶음의 '할 일 완료 90분 뒤 알림' 스위치(#107 — 기본 꺼짐)
 │   ├── onboarding_screen.dart # 2페이지 컨셉 소개
 │   └── category_detail_screen.dart
 ├── services/
@@ -159,7 +159,7 @@ lib/
 │   ├── share_prompt_service.dart # 위 카드의 값 모으기(#99) — 기기에 적는 날짜 셋(닫음 · 공유함 · 보였음), 직전 28일 기록 한 번 읽기, share_prompt_* 계측. ⚠️ 밖에서 부르는 함수는 (시계만 읽는 todayKey 말고) 전부 첫 줄이 플래그 문이다 — 함수를 늘리면 그 줄도 넣는다
 │   ├── category_service.dart # 카테고리 (클라우드, 마이그레이션 포함)
 │   ├── classifier_service.dart # Anthropic 호출 (Edge Function 거침)
-│   ├── notification_service.dart # 4종 알림 + payload→source 매핑. ⚠️ 알림 ID를 새로 쓰면 _idsInUse에도 넣는다 — 안 넣으면 앱을 켤 때 지워진다(cancelStaleScheduled, #88)
+│   ├── notification_service.dart # 4종 알림 + payload→source 매핑. ⚠️ 알림 ID를 새로 쓰면 _idsInUse에도 넣는다 — 안 넣으면 앱을 켤 때 지워진다(cancelStaleScheduled, #88). 할 일 nudge는 설정에서 켜야만 예약된다(#107 — 문은 scheduleNudge 첫 줄, 값은 기기의 todo_nudge_enabled. 앱을 켤 때 loadNudgeSetting이 읽고, 꺼져 있으면 남은 nudge 예약 하나를 지운다)
 │   └── analytics_service.dart # PostHog HTTP 직접 호출 — 나가는 길은 _send 하나, 설정에서 끄면 그 첫 줄에서 전부 막힌다
 ├── utils/
 │   ├── coach_mark.dart       # showcaseview 헬퍼 (Builder 감싸기 주의)
