@@ -169,6 +169,11 @@ void main() {
     phone = _FakePhone();
     FlutterLocalNotificationsPlatform.instance = phone;
   });
+  // nudge는 설정에서 켜야 예약된다(#107 — 기본 꺼짐). 이 파일은 **켜 둔 사람의 폰**을 본다 —
+  // 그 사람의 nudge 예약을 옛 예약 정리가 건드리지 않는지. 꺼 둔 폰에서 남은 nudge를 지우는 것은
+  // 다른 함수(loadNudgeSetting)의 일이고 test/nudge_setting_test.dart가 본다.
+  // (켜는 것은 플러그인을 부르지 않는다 — 폰의 기록에 아무것도 남기지 않는다.)
+  setUp(() => service.setNudgeEnabled(true));
   tearDown(() => FlutterLocalNotificationsPlatform.instance = realPlatform);
 
   /// 이 빌드가 실제로 쓰는 알림 셋을 진짜 코드로 건다. 그때 쓰인 ID를 돌려준다.

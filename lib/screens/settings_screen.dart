@@ -31,6 +31,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _signingOut = false; // 로그아웃 진행 중 — 연타로 겹쳐 실행되는 것 방지
   // main()이 AnalyticsService.initialize()를 기다린 뒤 앱을 띄우므로 여기서는 저장된 값이다.
   bool _usageStats = AnalyticsService.usageStatsEnabled;
+  // 할 일 nudge(#107) — main()이 loadNudgeSetting()을 기다린 뒤 앱을 띄우므로 저장된 값이다.
+  // 저장된 값이 없으면 꺼짐.
+  bool _nudge = NotificationService.instance.nudgeEnabled;
 
   String get _userEmail =>
       Supabase.instance.client.auth.currentUser?.email ?? '';
@@ -75,6 +78,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         duration: const Duration(seconds: 2),
+      ));
+    }
+  }
+
+  // 할 일 nudge를 켜고 끈다 (#107). 끄는 순간 이미 예약된 nudge를 지우는 것은 서비스가 한다 —
+  // NotificationService.setNudgeEnabled 참조. 켜고 끈 사실은 어디에도 보내지 않는다.
+  Future<void> _setNudge(bool value) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _nudge = value);
+    try {
+      await NotificationService.instance.setNudgeEnabled(value);
+    } catch (_) {
+      // 저장이 안 됐는데 스위치만 바뀌어 있으면, 꺼 둔 줄 알았던 알림이 다음 실행에 다시 오거나
+      // 켠 줄 알았던 알림이 안 온다.
+      if (!mounted) return;
+      setState(() => _nudge = NotificationService.instance.nudgeEnabled);
+      messenger.showSnackBar(SnackBar(
+        content: const Text('설정을 저장하지 못했어요. 다시 시도해주세요'),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ));
     }
   }
@@ -394,6 +417,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               thickness: 0.5,
                               color: Theme.of(context).dividerColor),
                         ],
+                        // 할 일 nudge (#107) — 기본 꺼짐. 설명의 조건(오늘 · 남은 할 일 · 재고
+                        // 있지 않음 · 90분 · 9시~22시)은 실제 예약 조건이다. 바꾸면 여기도 같이.
+                        _WarmSwitchTile(
+                          icon: Icons.notifications_active_outlined,
+                          title: '할 일 완료 90분 뒤 알림',
+                          subtitle: _nudge
+                              ? '오늘 할 일이 남았는데 시간을 재고 있지 않으면 '
+                                  '90분쯤 뒤에 한 번 물어봐요 (9시~22시)'
+                              : '꺼져 있어요. 켜면 오늘 할 일이 남았는데 시간을 재고 있지 않을 때 '
+                                  '90분쯤 뒤에 한 번 물어봐요 (9시~22시)',
+                          value: _nudge,
+                          onChanged: _setNudge,
+                        ),
+                        Divider(
+                            height: 1,
+                            thickness: 0.5,
+                            color: Theme.of(context).dividerColor),
                         _WarmTile(
                           icon: Icons.notifications_outlined,
                           title: '알림 권한 확인',

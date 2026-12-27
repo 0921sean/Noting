@@ -40,6 +40,9 @@ void main() async {
     // 예전 빌드가 예약해 두고 간 알림(꺼진 메모 회상 등)을 지운다. 이 빌드가 쓰는 알림은
     // 안 건드린다. 로그인 · 네트워크와 상관없이 켤 때마다 본다 (#88)
     await NotificationService.instance.cancelStaleScheduled();
+    // 설정의 '할 일 완료 90분 뒤 알림'(기본 꺼짐)을 읽는다. 꺼져 있으면 그 설정이 없던 빌드가
+    // 걸어 둔 nudge 예약 하나를 지운다 — 자정 플래너 · 진행 중 배너는 안 건드린다 (#107)
+    await NotificationService.instance.loadNudgeSetting();
     // 매일 자정 플래너 알림 예약 (매번 호출해도 동일 ID로 덮어쓰기됨)
     await NotificationService.instance.scheduleMidnightPlannerReminder();
   }
@@ -172,16 +175,20 @@ class NotingApp extends StatelessWidget {
 }
 
 /// 알림 허용 안내 창의 본문 (#74). **문장 하나가 실제로 보내는 알림 하나다** — 순서대로
-/// 진행 중 타이머 배너(`showActiveTimers`), 할 일 nudge(`scheduleNudge`),
-/// 자정 플래너 알림(`scheduleMidnightPlannerReminder`).
+/// 진행 중 타이머 배너(`showActiveTimers`), 자정 플래너 알림(`scheduleMidnightPlannerReminder`),
+/// 할 일 nudge(`scheduleNudge`).
+///
+/// 앞의 둘은 허용하면 바로 나가는 것이고, 마지막 nudge는 **설정에서 켜야만** 나간다(#107 —
+/// 기본 꺼짐). 그래서 "설정에서 켜면"이라고 말하고 맨 뒤에 둔다. 기본을 다시 켬으로 바꾸거나
+/// 스위치를 없애면 이 문장도 같이 고친다.
 ///
 /// 메모 회상 알림은 `kMemoEnabled = false`라 예약되지 않아서 적지 않는다 — 전에는 그것만
 /// 말하고 있었다. 알림 종류나 조건(90분 · 9시~22시 · 자정)을 바꾸면 이 문구도 같이 고친다.
 /// 어긋나면 `test/notification_permission_copy_test.dart`가 잡는다.
 const kNotificationPermissionBody =
     '▶로 시간을 재는 동안엔 진행 중인 할 일을 알림창에 띄워둘게.\n'
-    '오늘 할 일이 남았는데 재고 있지 않으면 90분쯤 뒤에 한 번 물어볼게 (9시~22시).\n'
-    '매일 자정 무렵엔 오늘의 플래너를 짜자고 알려줄게.';
+    '매일 자정 무렵엔 오늘의 플래너를 짜자고 알려줄게.\n'
+    '설정에서 켜면, 오늘 할 일이 남았는데 재고 있지 않을 때 90분쯤 뒤에 한 번 물어볼게 (9시~22시).';
 
 class _HomeWrapper extends StatefulWidget {
   final bool permissionAsked;

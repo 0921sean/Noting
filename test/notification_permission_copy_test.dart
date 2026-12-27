@@ -7,6 +7,10 @@
 // Supabase 없이는 안 떠서 창을 테스트에서 띄울 수 없다. 알림을 부르는 곳(`main()`, 투두 화면)도
 // 같은 이유로 못 돌린다. 그래서 문구는 상수의 값으로, "그 알림이 정말 나가는가"는 소스로 본다.
 // 여기가 깨지면 문구와 코드 가운데 한쪽만 바뀐 것이다 — 둘을 같이 맞춘다.
+//
+// 할 일 nudge는 설정에서 켜야만 나간다(#107 — 기본 꺼짐). 그래서 그 문장은 "설정에서 켜면"으로
+// 시작하고 맨 뒤에 있다. 여기서는 그 말이 코드와 맞는지를 소스로 보고(기본값 · 문 · 스위치),
+// 실제로 예약이 0건인지 · 켜면 걸리는지는 test/nudge_setting_test.dart가 돌려서 본다.
 
 import 'dart:io';
 
@@ -73,9 +77,21 @@ void main() {
               'await _plugin.cancel(_timerNotifId); return; }'));
     });
 
-    test('둘째 문장 — 오늘 할 일이 남았는데 재고 있지 않으면 90분 뒤 한 번, 9시~22시 (할 일 nudge)',
+    test('문장은 셋 — 허용하면 바로 나가는 둘이 먼저, 설정에서 켜야 나가는 것이 마지막이다', () {
+      final lines = kNotificationPermissionBody.split('\n');
+      expect(lines, hasLength(3));
+      expect(lines[0], contains('시간을 재는 동안'));
+      expect(lines[1], contains('매일 자정 무렵'));
+      expect(lines[2], startsWith('설정에서 켜면, '));
+      // "설정에서 켜면"은 nudge 문장에만 붙는다 — 앞의 둘은 조건 없이 나간다.
+      expect(lines[0], isNot(contains('설정')));
+      expect(lines[1], isNot(contains('설정')));
+    });
+
+    test('셋째 문장 — 설정에서 켜면, 오늘 할 일이 남았는데 재고 있지 않을 때 90분 뒤 한 번, 9시~22시 (할 일 nudge)',
         () {
-      expect(kNotificationPermissionBody, contains('오늘 할 일이 남았는데 재고 있지 않으면'));
+      expect(kNotificationPermissionBody,
+          contains('설정에서 켜면, 오늘 할 일이 남았는데 재고 있지 않을 때'));
       expect(kNotificationPermissionBody, contains('90분쯤 뒤에 한 번'));
       expect(kNotificationPermissionBody, contains('9시~22시'));
 
@@ -104,7 +120,40 @@ void main() {
       expect(nudge, isNot(contains('matchDateTimeComponents')));
     });
 
-    test('셋째 문장 — 매일 자정 무렵 오늘의 플래너 (자정 플래너 알림)', () {
+    test("'설정에서 켜면'이 참이다 — 기본은 꺼짐이고, 꺼져 있으면 예약하지 않고, 설정 화면에 켜는 스위치가 있다",
+        () {
+      // 기본 꺼짐 — 설정을 읽기 전에도, 저장된 값이 없을 때도.
+      expect(service, contains('bool _nudgeEnabled = false;'));
+      expect(
+          service,
+          contains(
+              '_nudgeEnabled = prefs.getBool(_kNudgeEnabledKey) ?? false;'));
+
+      // 꺼져 있으면 예약하지 않는다 — 플러그인을 부르기 전에 돌아간다.
+      final nudge = _between(service, 'Future<void> scheduleNudge()',
+          'Future<void> cancelNudge()');
+      const gate = 'if (!_nudgeEnabled) return;';
+      expect(nudge, contains(gate));
+      expect(nudge.indexOf(gate), lessThan(nudge.indexOf('_plugin.')),
+          reason: '문보다 앞에서 플러그인을 부른다');
+
+      // 켜는 곳 — 설정 화면의 스위치가 서비스에 저장한다.
+      final settings = _read('lib/screens/settings_screen.dart');
+      expect(settings, contains("title: '할 일 완료 90분 뒤 알림',"));
+      expect(settings, contains('value: _nudge, onChanged: _setNudge,'));
+      expect(
+          _between(settings, 'Future<void> _setNudge(bool value)',
+              'Future<void> '),
+          contains('await NotificationService.instance.setNudgeEnabled(value);'));
+      // 스위치의 설명도 안내 창과 같은 조건(90분 · 한 번 · 9시~22시)을 말한다 — 켜짐 · 꺼짐 두 문구 모두.
+      expect("90분쯤 뒤에 한 번 물어봐요 (9시~22시)'".allMatches(settings).length, 2);
+
+      // 앱을 켤 때 저장된 값을 읽는다 — 안 읽으면 켜 둔 사람도 꺼진 채로 돈다.
+      expect(mainDart,
+          contains('await NotificationService.instance.loadNudgeSetting();'));
+    });
+
+    test('둘째 문장 — 매일 자정 무렵 오늘의 플래너 (자정 플래너 알림)', () {
       expect(kNotificationPermissionBody, contains('매일 자정 무렵'));
       expect(kNotificationPermissionBody, contains('오늘의 플래너'));
 
