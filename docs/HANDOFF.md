@@ -233,7 +233,7 @@ order by day desc;
 ## 8. 친구·테스트 계정 메모
 
 - **0921sean@gmail.com**: 본인 메인. 삭제 차단 (서버+클라이언트).
-- **jordan62872@gmail.com**: 친구. 가끔 사용. 옛 APK 들고 있을 수 있음.
+- **j***@gmail.com**: 친구. 가끔 사용. 옛 APK 들고 있을 수 있음.
 - **0921sean+test@gmail.com 등 alias**: Gmail+ alias로 테스트 가입 자주 함.
 - **0921sean@yonsei.ac.kr**: 학교 메일. 카테고리 사고 때 테스트로 썼었음.
 
