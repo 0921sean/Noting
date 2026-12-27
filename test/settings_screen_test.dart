@@ -103,10 +103,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('사용 통계 보내기'), 200,
         scrollable: find.byType(Scrollable).first);
+    // 위 스크롤이 옮긴 자리를 화면에 반영한다. 알림 묶음에 줄이 하나 늘어(#107) 이 줄이 첫 화면
+    // 아래로 내려갔다 — 프레임을 안 넘기면 누르는 자리가 옮기기 전 좌표라 화면 밖을 누른다.
+    await tester.pump();
   }
 
+  // 설정 화면에 스위치가 둘이다('할 일 완료 90분 뒤 알림'이 생겼다 — #107). 이 파일은 '사용 통계
+  // 보내기' 줄의 것만 본다. 다른 쪽은 test/nudge_setting_test.dart.
+  final usageStatsSwitch = find.descendant(
+      of: find.ancestor(
+          of: find.text('사용 통계 보내기'), matching: find.byType(InkWell)),
+      matching: find.byType(Switch));
+
   bool switchIsOn(WidgetTester tester) =>
-      tester.widget<Switch>(find.byType(Switch)).value;
+      tester.widget<Switch>(usageStatsSwitch).value;
 
   group('개인정보처리방침', () {
     testWidgets('설정 화면에 항목이 있다', (tester) async {
@@ -185,7 +195,7 @@ void main() {
       expect(sent, ['todo_created']);
       sent.clear();
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(usageStatsSwitch);
       await tester.pumpAndSettle();
 
       expect(switchIsOn(tester), isFalse);
@@ -210,9 +220,9 @@ void main() {
 
     testWidgets('다시 켜면 다시 나간다 — 켰다는 사실은 보내지 않는다', (tester) async {
       await openSettings(tester);
-      await tester.tap(find.byType(Switch));
+      await tester.tap(usageStatsSwitch);
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(Switch));
+      await tester.tap(usageStatsSwitch);
       await tester.pumpAndSettle();
 
       expect(switchIsOn(tester), isTrue);
@@ -238,7 +248,7 @@ void main() {
       SharedPreferencesStorePlatform.instance = _FailingStore();
       await openSettings(tester);
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(usageStatsSwitch);
       await tester.pumpAndSettle();
 
       // 꺼졌다고 보여 주고 다음 실행에 다시 켜져 있으면 안 된다 — 지금 켜져 있다고 보여 준다.

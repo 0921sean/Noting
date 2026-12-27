@@ -42,6 +42,18 @@ class NotificationService {
   // 메모 회상을 며칠 치 예약하는가. 예약 · 취소 · _idsInUse()가 같은 값을 쓴다.
   static const _memoMaxDays = 20;
 
+  // 설정의 '할 일 완료 90분 뒤 알림' (#107) — 기기에만 저장한다.
+  // ⚠️ 이 이름을 바꾸면 켜 둔 사람의 설정이 조용히 '꺼짐'으로 돌아간다.
+  static const _kNudgeEnabledKey = 'todo_nudge_enabled';
+
+  // 저장된 값이 없으면 **꺼짐**이다. 재촉하는 알림은 원하는 사람만 받게 한다 — 알림이 주는
+  // 압박은 타겟(직장인)이 앱을 떠나는 이유다(docs/PRODUCT_DIRECTION.md '빼기').
+  // loadNudgeSetting()이 읽기 전에도 꺼짐이라, 그 전에 불린 scheduleNudge()는 예약하지 않는다.
+  bool _nudgeEnabled = false;
+
+  /// 설정 화면이 스위치를 그릴 때 읽는다. [loadNudgeSetting]이 끝난 뒤의 값이 저장된 값이다.
+  bool get nudgeEnabled => _nudgeEnabled;
+
   Future<void> initialize() async {
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     const iOS = DarwinInitializationSettings(
@@ -248,9 +260,59 @@ class NotificationService {
 
   Future<void> cancelAll() => _plugin.cancelAll();
 
+  /// 앱을 켤 때 한 번 (main.dart). 저장된 설정을 읽고, **꺼져 있으면 폰에 남은 nudge 예약을 지운다** (#107).
+  ///
+  /// 이 설정이 없던 빌드는 nudge를 늘 예약했다. 그 빌드를 쓰던 폰에는 예약이 걸린 채 남아 있을 수
+  /// 있고(#88과 같은 사정), 그대로 두면 꺼져 있는데도 한 번 더 온다.
+  /// cancelAll()이 아니라 nudge ID 하나만 지운다 — 자정 플래너 예약 · 떠 있는 진행 중 배너 ·
+  /// 메모 회상 예약은 그대로다.
+  Future<void> loadNudgeSetting() async {
+    final prefs = await SharedPreferences.getInstance();
+    _nudgeEnabled = prefs.getBool(_kNudgeEnabledKey) ?? false;
+    if (_nudgeEnabled) return;
+    try {
+      await cancelNudge();
+    } catch (_) {
+      // 못 지워도 앱은 켠다. 남은 예약은 많아야 한 번 오고(되풀이가 아니다), 다음에 켤 때 다시 지운다.
+    }
+  }
+
+  /// 설정 화면의 스위치가 부른다 (#107).
+  ///
+  /// 저장에 실패하면 원래 값으로 되돌리고 던진다 — 화면은 켜졌다고 보여 주는데 다음 실행에
+  /// 꺼져 있는(또는 그 반대인) 일이 없게, 부르는 쪽이 실패를 알아야 한다
+  /// (`AnalyticsService.setUsageStatsEnabled`와 같은 모양).
+  ///
+  /// **끄는 순간 이미 예약된 nudge를 지운다.** 켤 때는 예약하지 않는다 — 여기서는 오늘 할 일이
+  /// 남았는지, 타이머가 도는지 모른다. 투두 화면이 다음에 [scheduleNudge]를 부를 때부터 예약된다.
+  /// 켜고 끈 사실은 어디에도 보내지 않는다.
+  Future<void> setNudgeEnabled(bool enabled) async {
+    final before = _nudgeEnabled;
+    // 메모리 값부터 바꾼다 — 저장을 기다리는 사이에 불린 scheduleNudge()도 새 설정을 따른다.
+    _nudgeEnabled = enabled;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = await prefs.setBool(_kNudgeEnabledKey, enabled);
+      if (!saved) throw StateError('할 일 nudge 설정을 저장하지 못했다');
+    } catch (_) {
+      _nudgeEnabled = before;
+      rethrow;
+    }
+    if (enabled) return;
+    try {
+      await cancelNudge();
+    } catch (_) {
+      // 설정은 이미 저장됐다 — 여기서 던지면 화면이 "저장하지 못했어요"라고 틀리게 말한다.
+      // 남은 예약은 다음에 앱을 켤 때 loadNudgeSetting()이 다시 지운다.
+    }
+  }
+
   /// 마지막 완료 시점으로부터 90분 후에 nudge 알림 예약.
   /// 완료 시마다 호출해서 타이머를 리셋.
   Future<void> scheduleNudge() async {
+    // ── 문 (#107) ── 설정의 '할 일 완료 90분 뒤 알림'이 꺼져 있으면(기본) 여기서 끝난다.
+    // 부르는 쪽(투두 화면)은 설정을 모른다. nudge를 예약하는 길은 이 함수 하나라 이 한 줄이 전부를 막는다.
+    if (!_nudgeEnabled) return;
     await _plugin.cancel(_nudgeNotifId);
     final now = tz.TZDateTime.now(tz.local);
     final nudgeAt = now.add(const Duration(minutes: _nudgeMinutes));
