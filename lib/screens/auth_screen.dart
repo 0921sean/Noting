@@ -1,4 +1,4 @@
-import 'dart:async' show Completer, unawaited;
+import 'dart:async' show Completer, StreamSubscription, unawaited;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/analytics_service.dart';
@@ -34,6 +34,8 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _googleFlow = false;
   // 홈으로 이미 보냈다 (#101). 화면이 통째로 바뀌므로 false로 되돌리는 곳은 없다.
   bool _wentHome = false;
+  // auth 이벤트 구독 — 화면이 사라질 때 끊는다 (#109). 안 끊으면 화면이 뜰 때마다 하나씩 남는다.
+  late final StreamSubscription<AuthState> _authSub;
 
   /// 요청이 가는 중 — 이메일 쪽이든 구글 쪽이든. 버튼 · 탭을 잠그는 데 쓴다.
   bool get _busy => _loading || _googleFlow;
@@ -43,7 +45,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void initState() {
     super.initState();
-    Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+    _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((data) {
       if (!mounted) return;
       // 구글 로그인 중에는 여기서 홈으로 보내지 않는다 (#97) — 새 계정이면 가입 직후 문항을
       // 먼저 보여 줘야 하는데, 여기서 화면을 갈아 끼우면 띄울 자리가 없다. 그 흐름이 직접 보낸다.
@@ -76,6 +78,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
+    unawaited(_authSub.cancel());
     // 문항이 뜬 채 화면이 바뀌면(메일의 링크로 돌아온 경우) 기다리던 _submit을 놓아준다.
     if (_sourceQuestion?.isCompleted == false) _sourceQuestion!.complete();
     _emailCtrl.dispose();
