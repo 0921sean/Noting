@@ -44,7 +44,7 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>NSUserNotificationUsageDescription</key>
-	<string>예전에 쓴 메모를 매일 한 번 다시 보내드려요.</string>
+	<string>▶로 시간을 재는 동안엔 진행 중인 할 일을 알림으로 띄워둬요. 매일 자정 무렵엔 오늘의 플래너를 짜자고 알려드려요. 설정에서 켜면, 오늘 할 일이 남았는데 재고 있지 않을 때 90분쯤 뒤에 한 번 물어봐요 (9시~22시).</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>플래너 이미지를 사진 앨범에 저장해요.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
